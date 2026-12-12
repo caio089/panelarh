@@ -1,30 +1,38 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Upload } from 'lucide-react'
 import { Modal, PageHeader } from '@/components/ui'
-import { listRhCollaborators, listRhUnits, type RhCollaborator, type RhUnit } from '@/lib/collaboratorsDb'
-import { formatMinutes, lateness, normalizeName, parseTimeReport, type ParsedReport } from '@/lib/timeReports'
-import { listTimeReports, saveTimeReport, type SavedTimeReport } from '@/lib/timeReportsDb'
+import type { RhUnit } from '@/lib/collaboratorsDb'
+import { DEFAULT_LATENESS_TOLERANCE, formatMinutes, lateness, normalizeName, parseTimeReport, recordedExit, type ParsedReport } from '@/lib/timeReports'
+import { listTimeCollaborators, listTimeReports, listTimeUnits, saveTimeReport, type SavedTimeReport, type TimeCollaborator } from '@/lib/timeReportsDb'
+import { listTimeOff, type TimeOffEntry } from '@/lib/timeOffDb'
 
 const brDate = (date: string) => date ? date.split('-').reverse().join('/') : '—'
 const periodLabel = (from: string, to: string) => `${brDate(from)} a ${brDate(to)}`
 export function TimeReportsPage() {
   const [units, setUnits] = useState<RhUnit[]>([])
-  const [collaborators, setCollaborators] = useState<RhCollaborator[]>([])
+  const [collaborators, setCollaborators] = useState<TimeCollaborator[]>([])
   const [unitId, setUnitId] = useState('')
   const [reports, setReports] = useState<SavedTimeReport[]>([])
+  const [timeOff, setTimeOff] = useState<TimeOffEntry[]>([])
   const [preview, setPreview] = useState<ParsedReport | null>(null)
   const [fileName, setFileName] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [tolerance, setTolerance] = useState(0)
+  const [tolerance, setTolerance] = useState(DEFAULT_LATENESS_TOLERANCE)
   const [weekId, setWeekId] = useState('')
   const [date, setDate] = useState('')
   useEffect(() => {
-    void Promise.all([listRhUnits(), listRhCollaborators()]).then(([nextUnits, nextPeople]) => {
+    void Promise.all([listTimeUnits(), listTimeCollaborators()]).then(([nextUnits, nextPeople]) => {
       setUnits(nextUnits || []); setCollaborators(nextPeople || [])
       setUnitId((current) => current || nextUnits?.[0]?.id || '')
     }).catch((reason) => setError(reason instanceof Error ? reason.message : 'Não foi possível abrir o ponto.'))
+  }, [])
+  useEffect(() => {
+    let active = true
+    void listTimeOff().then((entries) => { if (active) setTimeOff(entries) })
+      .catch((reason) => { if (active) setError(reason instanceof Error ? reason.message : 'Não foi possível carregar as folgas.') })
+    return () => { active = false }
   }, [])
   const reload = useCallback(async () => {
     if (!unitId) return
@@ -35,8 +43,13 @@ export function TimeReportsPage() {
   const unitPeople = useMemo(() => collaborators.filter((person) => person.unit_id === unitId), [collaborators, unitId])
   const weeks = reports.filter((report) => report.kind === 'espelho')
   const week = weeks.find((report) => report.id === weekId) ?? weeks[0]
-  const dates = [...new Set(week?.people.flatMap((person) => person.days.map((day) => day.date)) ?? [])].sort()
+  const unitTimeOff = timeOff.filter((entry) => entry.unit_id === unitId && !entry.is_purchased)
+  const dates = [...new Set([
+    ...(week?.people.flatMap((person) => person.days.map((day) => day.date)) ?? []),
+    ...unitTimeOff.filter((entry) => !week || (entry.off_date >= week.period_from && entry.off_date <= week.period_to)).map((entry) => entry.off_date),
+  ])].sort()
   const selectedDate = dates.includes(date) ? date : dates.at(-1) ?? ''
+  const offPeople = new Set(unitTimeOff.filter((entry) => entry.off_date === selectedDate).map((entry) => entry.collaborator_id))
   const banks = reports.filter((report) => report.kind === 'banco')
   const balances = new Map<string, { balance: number; period: string }>()
   for (const bank of banks) for (const person of bank.people) {
@@ -46,8 +59,9 @@ export function TimeReportsPage() {
   const rows = unitPeople.map((collaborator) => {
     const person = week?.people.find((item) => item.collaboratorId === collaborator.id)
     const day = person?.days.find((item) => item.date === selectedDate)
-    return { collaborator, day, bank: balances.get(collaborator.id) }
-  }).filter((row) => row.day || row.bank)
+    const isDayOff = day?.isDayOff || offPeople.has(collaborator.id)
+    return { collaborator, day, isDayOff, bank: balances.get(collaborator.id) }
+  }).filter((row) => row.day || row.bank || row.isDayOff)
   const unmatched = week?.people.filter((person) => !person.collaboratorId) ?? []
   const previewLinked = preview?.people.filter((person) => person.collaboratorId).length ?? 0
   const previewExisting = preview && reports.some((report) =>
@@ -90,7 +104,7 @@ export function TimeReportsPage() {
     finally { setBusy(false) }
   }
   return <div className="px-5 py-6 sm:px-8 sm:py-8">
-    <PageHeader eyebrow="Departamento Pessoal" title="Ponto e banco de horas" description="Veja a hora de chegada, se houve atraso e o saldo do banco de horas de cada pessoa." />
+    <PageHeader eyebrow="Departamento Pessoal" title="Ponto e banco de horas" description="Consulte entradas, saídas, atrasos, folgas e o saldo do banco de horas por colaborador." />
     <div className="mt-6 grid gap-4 lg:grid-cols-[1fr_1fr]">
       <section className="rounded-2xl bg-[var(--pv-surface)] p-5 shadow-xl">
         <h2 className="font-display text-xl text-[var(--pv-ink)]">Importar relatório</h2>
@@ -111,7 +125,7 @@ export function TimeReportsPage() {
         <label className="mt-4 block text-xs font-bold text-[var(--pv-ink)]">Tolerância em minutos
           <input type="number" min="0" max="60" value={tolerance} onChange={(event) => setTolerance(Math.max(0, Math.min(60, Number(event.target.value) || 0)))} className="mt-1 w-28 rounded-xl border border-[var(--pv-line)] bg-white p-2.5 text-sm" />
         </label>
-        <p className="mt-4 text-xs leading-relaxed text-[var(--pv-muted)]">A entrada é comparada com o horário previsto no espelho. Sem entrada válida, o atraso aparece como “—”. O banco de horas mostra o saldo do último extrato enviado.</p>
+        <p className="mt-4 text-xs leading-relaxed text-[var(--pv-muted)]">A entrada é comparada com o horário previsto no espelho. Com a tolerância padrão, quem tem entrada às 16:10 fica dentro do horário até 16:20. O banco de horas mostra o saldo do último extrato enviado.</p>
       </section>
     </div>
     {error && <p role="alert" className="mt-4 rounded-xl bg-red-100 p-3 text-sm text-red-800">{error}</p>}
@@ -140,17 +154,25 @@ export function TimeReportsPage() {
       </>}
     </Modal>
     <section className="mt-5 rounded-2xl bg-[var(--pv-surface)] p-5 shadow-xl">
-      <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-display text-xl text-[var(--pv-ink)]">Chegadas e banco de horas</h2><p className="text-xs text-[var(--pv-muted)]">{week ? `${periodLabel(week.period_from, week.period_to)} · ${week.company_name}` : 'Nenhum espelho importado para esta unidade.'}</p></div>
+      <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-display text-xl text-[var(--pv-ink)]">Jornada, folgas e banco de horas</h2><p className="text-xs text-[var(--pv-muted)]">{week ? `${periodLabel(week.period_from, week.period_to)} · ${week.company_name}` : 'Nenhum espelho importado para esta unidade.'}</p></div>
         <div className="flex flex-wrap gap-2">
           {weeks.length > 0 && <select aria-label="Semana" value={week?.id ?? ''} onChange={(event) => { setWeekId(event.target.value); setDate('') }} className="rounded-xl border border-[var(--pv-line)] bg-white p-2 text-sm">{weeks.map((item) => <option key={item.id} value={item.id}>{periodLabel(item.period_from, item.period_to)}</option>)}</select>}
           {dates.length > 0 && <select aria-label="Dia" value={selectedDate} onChange={(event) => setDate(event.target.value)} className="rounded-xl border border-[var(--pv-line)] bg-white p-2 text-sm">{dates.map((item) => <option key={item} value={item}>{brDate(item)}</option>)}</select>}
         </div>
       </div>
       {unmatched.length > 0 && <p className="mt-4 rounded-xl bg-amber-100 p-3 text-xs text-amber-900">{unmatched.length} nome(s) do espelho sem vínculo: {unmatched.map((person) => person.sourceName).join(', ')}. Reimporte o período para corrigir.</p>}
-      <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[540px] text-left text-sm"><thead><tr className="border-b border-[var(--pv-line)] text-xs text-[var(--pv-muted)]"><th className="py-2">Colaborador</th><th>Chegou às</th><th>Atrasou?</th><th>Banco de horas</th></tr></thead><tbody>
-        {rows.map(({ collaborator, day, bank }) => {
+      <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[720px] text-left text-sm"><thead><tr className="border-b border-[var(--pv-line)] text-xs text-[var(--pv-muted)]"><th className="py-2">Colaborador</th><th>Entrada prevista</th><th>Chegou às</th><th>Saiu às</th><th>Atrasou?</th><th>Dia de folga</th><th>Banco de horas</th></tr></thead><tbody>
+        {rows.map(({ collaborator, day, isDayOff, bank }) => {
           const delay = day ? lateness(day, tolerance) : null
-          return <tr key={collaborator.id} className="border-b border-[var(--pv-line)] text-[var(--pv-ink)]"><td className="py-3"><span className="font-bold">{collaborator.full_name}</span><span className="block text-xs text-[var(--pv-muted)]">{collaborator.job_title}</span></td><td className="font-semibold">{day?.entry ?? '—'}</td><td>{delay === null ? <span className="text-[var(--pv-muted)]">—</span> : delay > 0 ? <span className="font-bold text-[var(--pv-terracotta)]">Sim</span> : <span className="font-bold text-[var(--pv-success)]">Não</span>}</td><td className="font-bold">{formatMinutes(bank?.balance ?? null, true)}{bank && <span className="block text-[10px] font-normal text-[var(--pv-muted)]">{bank.period}</span>}</td></tr>
+          return <tr key={collaborator.id} className="border-b border-[var(--pv-line)] text-[var(--pv-ink)]">
+            <td className="py-3"><span className="font-bold">{collaborator.full_name}</span><span className="block text-xs text-[var(--pv-muted)]">{collaborator.job_title}</span></td>
+            <td>{day?.expectedEntry ?? '—'}</td>
+            <td className="font-semibold">{day?.entry ?? '—'}</td>
+            <td className="font-semibold">{(day && recordedExit(day)) ?? '—'}</td>
+            <td>{delay === null ? <span className="text-[var(--pv-muted)]">—</span> : delay > 0 ? <span className="font-bold text-[var(--pv-terracotta)]">Sim ({delay} min)</span> : <span className="font-bold text-[var(--pv-success)]">Não</span>}</td>
+            <td>{isDayOff ? brDate(selectedDate) : '—'}</td>
+            <td className="font-bold">{formatMinutes(bank?.balance ?? null, true)}{bank && <span className="block text-[10px] font-normal text-[var(--pv-muted)]">{bank.period}</span>}</td>
+          </tr>
         })}
       </tbody></table>{rows.length === 0 && <p className="py-6 text-sm text-[var(--pv-muted)]">Ainda não há dados vinculados. Importe os relatórios e confira os nomes.</p>}</div>
     </section>

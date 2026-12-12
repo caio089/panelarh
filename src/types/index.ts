@@ -70,6 +70,11 @@ export interface Experience {
   description: string | null
 }
 
+export interface CandidateInterview {
+  interviewed: boolean
+  notes: string
+}
+
 export interface Candidato {
   id: string
   vaga_id: string

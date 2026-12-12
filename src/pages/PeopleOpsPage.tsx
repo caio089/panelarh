@@ -5,6 +5,7 @@ import {
   ArrowRight,
   BadgeCheck,
   BriefcaseBusiness,
+  CalendarDays,
   ClipboardCheck,
   FileClock,
   FileText,
@@ -13,6 +14,7 @@ import {
   HeartPulse,
 } from 'lucide-react'
 import { PageHeader } from '@/components/ui'
+import { MonthlyRhOccurrences } from '@/components/MonthlyRhOccurrences'
 import { cn } from '@/lib/utils'
 import { loadPeopleOpsOverview, type PeopleOpsOverview } from '@/lib/peopleOpsDb'
 
@@ -97,6 +99,8 @@ function Overview({ overview }: { overview: PeopleOpsOverview | null }) {
         <p className="rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-[var(--pv-cream)]/75">Entre novamente na conta de RH para carregar os indicadores protegidos de DP.</p>
       )}
 
+      <MonthlyRhOccurrences summary />
+
       <section className="grid gap-4 lg:grid-cols-2">
         <AreaCard
           eyebrow="Cadastro operacional"
@@ -165,13 +169,20 @@ function RhArea() {
 
 function DpArea() {
   return (
-    <div className="mt-6">
+    <div className="mt-6 grid gap-4 lg:grid-cols-2">
       <ModuleCard
         icon={<ClipboardCheck size={20} />}
         label="Departamento pessoal"
         title="Falta, atestado, advertência e documento"
         description="Abra a pessoa e registre falta, atestado, advertência ou documento na ficha."
         links={[{ to: '/admin/colaboradores', label: 'Abrir colaboradores' }, { to: '/admin/ponto', label: 'Abrir ponto e horas' }]}
+      />
+      <ModuleCard
+        icon={<CalendarDays size={20} />}
+        label="Departamento pessoal"
+        title="Folgas e compensações"
+        description="Registre as folgas mensais e as compensações de feriados, indicando quando a folga foi comprada para controle de carteira."
+        links={[{ to: '/admin/folgas', label: 'Abrir folgas' }]}
       />
     </div>
   )

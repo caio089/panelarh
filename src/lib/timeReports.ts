@@ -5,8 +5,10 @@ export interface DayRecord {
   date: string
   punches: string[]
   entry: string | null
+  exit?: string | null
   expectedEntry: string | null
   workedMinutes: number | null
+  isDayOff?: boolean
   status: 'ok' | 'sem_batida' | 'incompleto'
 }
 export interface ReportPerson {
@@ -43,6 +45,16 @@ export function formatMinutes(value: number | null, signed = false): string {
 }
 export function normalizeName(name: string) {
   return name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toUpperCase()
+}
+export const DEFAULT_LATENESS_TOLERANCE = 10
+
+function lastPairedPunch(punches: string[]) {
+  return punches.length >= 2 && punches.length % 2 === 0 ? punches.at(-1) ?? null : null
+}
+
+export function recordedExit(day: DayRecord): string | null {
+  if (day.exit !== undefined) return day.exit
+  return day.status === 'ok' ? lastPairedPunch(day.punches) : null
 }
 function lines(items: PdfItem[]): PdfLine[] {
   const result: PdfLine[] = []
@@ -85,24 +97,27 @@ function pagePerson(rows: PdfLine[], kind: ReportKind): ReportPerson {
   const durationX = headerRow?.items.find((item) => item.str.includes('DURA'))?.transform[4] ?? 340
   const contractIndex = rows.findIndex((row) => row.text.includes('CÓDIGO DO HORÁRIO'))
   const contracts = new Map<string, string>()
-  for (const row of rows.slice(contractIndex + 1)) {
-    const code = row.items.find((item) => /^\d{5}$/.test(item.str.trim()))?.str.trim()
-    const times = row.items.filter((item) => /^\d{2}:\d{2}$/.test(item.str.trim())).map((item) => item.str.trim())
-    if (code && times.length >= 2) contracts.set(code, times[0])
+  for (const row of contractIndex >= 0 ? rows.slice(contractIndex + 1) : []) {
+    const code = row.text.match(/\b\d{5}\b/)?.[0]
+    const times = row.text.match(/\b\d{2}:\d{2}\b/g) ?? []
+    const firstEntry = times[0]
+    if (code && firstEntry && times.length >= 2) contracts.set(code, firstEntry)
   }
   for (const row of rows) {
-    const day = /^(\d{2}\/\d{2}\/\d{2})\s*-\s*[A-Z]{3}/.exec(row.text)
+    const day = /^(\d{2}\/\d{2}\/(?:\d{4}|\d{2}))\s*-\s*\p{L}{3}/u.exec(row.text)
     if (!day) continue
-    const code = row.items.find((item) => /^\d{5}$/.test(item.str.trim()))?.str.trim()
+    const code = row.text.match(/\b\d{5}\b/)?.[0]
     const punches = row.items.filter((item) => item.transform[4] < entryX - 4 && item.str.includes(':'))
       .flatMap((item) => item.str.match(/\d{2}:\d{2}/g) ?? [])
     const actual = row.items.filter((item) => item.transform[4] >= entryX - 4 && item.transform[4] < durationX - 4 && /^\d{2}:\d{2}$/.test(item.str.trim()))
       .map((item) => item.str.trim())
     const workedText = row.items.find((item) => item.transform[4] >= durationX - 4 && item.transform[4] < durationX + 45 && /^\d{2}:\d{2}$/.test(item.str.trim()))?.str.trim()
     const workedMinutes = workedText ? minutes(workedText) : null
+    const isDayOff = /\b(?:FOLGA|DSR)\b/.test(normalizeName(row.text)) && !punches.length && !actual.length
     person.days.push({
       date: dateIso(day[1]), punches, entry: workedMinutes !== null ? actual[0] ?? null : null,
-      expectedEntry: code ? contracts.get(code) ?? null : null, workedMinutes,
+      expectedEntry: code ? contracts.get(code) ?? null : null, workedMinutes, isDayOff,
+      exit: lastPairedPunch(actual) ?? (workedMinutes !== null ? lastPairedPunch(punches) : null),
       status: workedMinutes !== null ? 'ok' : punches.length || actual.length ? 'incompleto' : 'sem_batida',
     })
   }
@@ -136,8 +151,10 @@ export async function parseTimeReport(file: File): Promise<ParsedReport> {
     return { kind, from, to, company, people }
   } finally { pdf.destroy() }
 }
-export function lateness(day: DayRecord, tolerance = 0): number | null {
+export function lateness(day: DayRecord, tolerance = DEFAULT_LATENESS_TOLERANCE): number | null {
   if (!day.entry || !day.expectedEntry) return null
   const actual = minutes(day.entry), expected = minutes(day.expectedEntry)
-  return actual === null || expected === null ? null : Math.max(0, actual - expected - tolerance)
+  if (actual === null || expected === null) return null
+  const delay = actual - expected
+  return delay > tolerance ? delay : 0
 }

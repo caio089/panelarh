@@ -2,21 +2,9 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Vaga } from '@/types'
 import { getSupabase } from '@/lib/supabaseClient'
 
-/** O painel usa estes ids. No banco a unidade é o uuid da tabela units. */
-const UNIT_ID_BY_NAME: Record<string, string> = {
-  Dirceu: 'unit-dirceu',
-  Promorar: 'unit-promorar',
-  Mocambinho: 'unit-mocambinho',
-}
-
-const UNIT_NAME_BY_ID: Record<string, string> = {
-  'unit-dirceu': 'Dirceu',
-  'unit-promorar': 'Promorar',
-  'unit-mocambinho': 'Mocambinho',
-}
-
 type VagaRow = {
   id: string
+  unit_id: string
   titulo: string
   descricao: string | null
   localidade: string | null
@@ -30,26 +18,25 @@ type VagaRow = {
   requisitos: string | null
   diferenciais: string | null
   beneficios: string | null
-  units: { name: string } | { name: string }[] | null
+  units: { legacy_key: string | null } | { legacy_key: string | null }[] | null
 }
 
 const VAGA_COLUMNS =
-  'id, titulo, descricao, localidade, tipo, ativa, criada_em, salario, horario, regime, responsabilidades, requisitos, diferenciais, beneficios, units(name)'
+  'id, unit_id, titulo, descricao, localidade, tipo, ativa, criada_em, salario, horario, regime, responsabilidades, requisitos, diferenciais, beneficios, units(legacy_key)'
 
 function getDatabase() {
   return getSupabase()
 }
 
-function unitNameOf(units: VagaRow['units']) {
-  if (!units) return ''
-  return Array.isArray(units) ? (units[0]?.name ?? '') : units.name
+function unitAliasOf(units: VagaRow['units']) {
+  if (!units) return null
+  return Array.isArray(units) ? (units[0]?.legacy_key ?? null) : units.legacy_key
 }
 
 function toVaga(row: VagaRow): Vaga {
-  const name = unitNameOf(row.units)
   return {
     id: row.id,
-    unit_id: UNIT_ID_BY_NAME[name] ?? 'unit-dirceu',
+    unit_id: unitAliasOf(row.units) ?? row.unit_id,
     titulo: row.titulo,
     descricao: row.descricao,
     localidade: row.localidade,
@@ -72,9 +59,8 @@ function blank(value: string | null | undefined) {
 }
 
 async function unitUuid(supabase: SupabaseClient, unitId: string) {
-  const name = UNIT_NAME_BY_ID[unitId]
-  if (!name) throw new Error('Selecione uma unidade da casa.')
-  const { data, error } = await supabase.from('units').select('id').eq('name', name).maybeSingle()
+  if (!unitId.startsWith('unit-')) return unitId
+  const { data, error } = await supabase.from('units').select('id').eq('legacy_key', unitId).maybeSingle()
   if (error || !data?.id) throw new Error('Unidade não encontrada no banco.')
   return data.id as string
 }

@@ -1,6 +1,9 @@
-import type { CandidateStatus, Candidato } from '@/types'
+import type { CandidateInterview, CandidateStatus, Candidato } from '@/types'
 import { cpfFromInfo, digitsCpf, isCompleteCpf } from '@/lib/applicationForm'
 import { getSupabase } from '@/lib/supabaseClient'
+import { currentDemoSessionId } from '@/lib/demo/auth'
+import { adminSessionToken } from '@/lib/adminOverviewDb'
+import { rhSessionToken } from '@/lib/rhAccess'
 
 const STATUSES = new Set<CandidateStatus>(['pendente', 'entrevista', 'aprovada', 'reprovada', 'banco'])
 
@@ -129,4 +132,56 @@ export async function deleteRemoteCandidato(candidatoId: string) {
   const supabase = requireDatabase()
   const { data, error } = await supabase.from('candidatos').delete().eq('id', candidatoId).select('id')
   if (error || !data?.length) throw new Error('Não foi possível excluir o candidato.')
+}
+
+function recruitmentToken() {
+  const token = currentDemoSessionId() === 'demo-admin' ? adminSessionToken() : rhSessionToken()
+  if (!token) throw new Error('Sua sessão de recrutamento expirou. Entre novamente.')
+  return token
+}
+
+async function recruitmentRpc(name: string, args: Record<string, unknown>) {
+  const { data, error } = await requireDatabase().rpc(name, { p_token: recruitmentToken(), ...args })
+  if (error?.code === '23505') throw new Error('Este CPF já possui uma candidatura. Localize a pessoa na lista.')
+  if (error) throw new Error(error.message || 'Não foi possível concluir a operação de recrutamento.')
+  return data
+}
+
+export type InterviewCandidateInput = {
+  vagaId: string
+  nome: string
+  cpf: string
+  phone: string
+  curriculoUrl: string
+  curriculoNome: string
+}
+
+export async function listCandidateInterviews() {
+  const rows = (await recruitmentRpc('recruitment_list_interviews', {})) as
+    Array<CandidateInterview & { candidato_id: string }>
+  return Object.fromEntries(rows.map(({ candidato_id, interviewed, notes }) => [candidato_id, { interviewed, notes }]))
+}
+
+export async function saveCandidateInterview(id: string, interview: CandidateInterview) {
+  await recruitmentRpc('recruitment_save_interview', {
+    p_candidate_id: id,
+    p_interviewed: interview.interviewed,
+    p_notes: interview.notes,
+  })
+}
+
+export async function insertInterviewCandidate(input: InterviewCandidateInput) {
+  const row = await recruitmentRpc('recruitment_add_interview_candidate', {
+    p_vaga_id: input.vagaId,
+    p_nome: input.nome,
+    p_cpf: digitsCpf(input.cpf),
+    p_phone: input.phone.replace(/\D/g, ''),
+    p_curriculo_url: input.curriculoUrl,
+    p_curriculo_nome: input.curriculoNome,
+  })
+  return toCandidato(row as CandidatoRow)
+}
+
+export async function moveCandidateToInterview(id: string, vagaId: string) {
+  await recruitmentRpc('recruitment_move_to_interview', { p_candidate_id: id, p_vaga_id: vagaId })
 }

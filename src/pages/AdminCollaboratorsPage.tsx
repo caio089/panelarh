@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { RefreshCw, Search, Users } from 'lucide-react'
-import { loadAdminOverview } from '@/lib/adminOverviewDb'
+import { listSharedUnits } from '@/lib/unitsDb'
 import { loadAdminUnitPeople, type AdminUnitPerson } from '@/lib/adminPeopleDb'
-import { shiftIsoDate, todayInFortaleza } from '@/features/dirceu/day'
 
 type PersonWithUnit = AdminUnitPerson & { unit_name: string }
 
@@ -21,11 +20,9 @@ export function AdminCollaboratorsPage() {
     setLoading(true)
     setError('')
     try {
-      const today = todayInFortaleza()
-      const overview = await loadAdminOverview(shiftIsoDate(today, -29), today)
-      const names = overview.units.map((unit) => unit.name)
-      const snapshots = await Promise.all(names.map((name) => loadAdminUnitPeople(name)))
-      setUnits(names)
+      const catalog = await listSharedUnits()
+      const snapshots = await Promise.all(catalog.map((unit) => loadAdminUnitPeople(unit.id)))
+      setUnits(catalog.map((unit) => unit.name))
       setPeople(snapshots.flatMap((snapshot) => snapshot.people.map((person) => ({ ...person, unit_name: snapshot.unit_name }))))
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Não foi possível carregar os colaboradores.')

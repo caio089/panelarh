@@ -14,12 +14,10 @@ import {
 } from 'lucide-react'
 import { Alert, Button } from '@/components/ui'
 import { cn } from '@/lib/utils'
-import { useGestaoStore } from '@/features/gestao/GestaoStoreContext'
-import { startOfToday } from '@/features/gestao/dateUtils'
-import { getMockGestaoDataset } from '@/features/gestao/mockData'
+import { loadUnitSchedules, saveUnitSchedule } from '@/lib/unitSchedulesDb'
 import { analyzeSchedule, emptyWeek } from '@/features/gestao/escala/analysis'
 import { SHIFT_CODES, SHIFT_META } from '@/features/gestao/escala/rules'
-import { buildRecentWorkload, generateSchedule, type ScheduleNote } from '@/features/gestao/escala/scheduler'
+import { generateSchedule, type ScheduleNote } from '@/features/gestao/escala/scheduler'
 import { useWeekParam } from '@/features/gestao/escala/useWeekParam'
 import { formatWeekRange, getWeekStart, shiftWeek } from '@/features/gestao/escala/week'
 import type { Colaborador, EscalaSemana, ScheduleAssignments, ScheduleDayIndex, ShiftCode } from '@/features/gestao/types'
@@ -30,8 +28,8 @@ import { ScheduleAiNotes, ScheduleIssues } from '@/features/gestao/components/es
 import { useUnitContext } from './unitContext'
 
 const AI_STEPS = [
-  'Lendo cargos, preferências e pedidos de folga…',
-  'Calculando a carga das últimas 2 semanas…',
+  'Lendo a equipe e os cargos da unidade…',
+  'Consultando os turnos das últimas duas escalas…',
   'Distribuindo folgas 6x1 e reforço nos dias de pico…',
   'Validando descanso de 11h e cobertura mínima…',
 ]
@@ -42,8 +40,48 @@ const FEEDBACK_DURATION_MS = 3500
 export function UnitScheduleTab() {
   const { unitId } = useUnitContext()
   const [weekStart, setWeekStart] = useWeekParam()
-  // Remonta o editor ao trocar de unidade/semana para carregar a escala correta.
-  return <ScheduleEditor key={`${unitId}-${weekStart}`} unitId={unitId} weekStart={weekStart} onWeekChange={setWeekStart} />
+  return <ScheduleLoader key={`${unitId}-${weekStart}`} unitId={unitId} weekStart={weekStart} onWeekChange={setWeekStart} />
+}
+
+interface WeekProps {
+  unitId: string
+  weekStart: string
+  onWeekChange: (week: string) => void
+}
+
+function ScheduleLoader({ unitId, weekStart, onWeekChange }: WeekProps) {
+  const [schedules, setSchedules] = useState<EscalaSemana[] | null>(null)
+  const [loadError, setLoadError] = useState('')
+  const [request, setRequest] = useState(0)
+
+  useEffect(() => {
+    let active = true
+    void loadUnitSchedules(unitId, weekStart).then((result) => {
+      if (active) setSchedules(result)
+    }).catch((reason: unknown) => {
+      if (active) setLoadError(reason instanceof Error ? reason.message : 'Não foi possível carregar a escala.')
+    })
+    return () => { active = false }
+  }, [request, unitId, weekStart])
+
+  function reload() {
+    setSchedules(null)
+    setLoadError('')
+    setRequest((value) => value + 1)
+  }
+
+  if (schedules) {
+    return <ScheduleEditor unitId={unitId} weekStart={weekStart} onWeekChange={onWeekChange} schedules={schedules} onReload={reload} />
+  }
+
+  return <section className="space-y-3 rounded-2xl bg-[var(--pv-surface)] p-4">
+    <div className="flex flex-wrap items-center gap-3">
+      <Button variant="ghost" size="sm" onClick={() => onWeekChange(shiftWeek(weekStart, -1))} aria-label="Semana anterior"><ChevronLeft size={16} /></Button>
+      <span className="font-semibold text-[var(--pv-ink)]">{formatWeekRange(weekStart)}</span>
+      <Button variant="ghost" size="sm" onClick={() => onWeekChange(shiftWeek(weekStart, 1))} aria-label="Próxima semana"><ChevronRight size={16} /></Button>
+    </div>
+    {loadError ? <><Alert tone="error">{loadError}</Alert><Button size="sm" onClick={reload}>Tentar novamente</Button></> : <p role="status">Carregando a escala da semana…</p>}
+  </section>
 }
 
 function ensureRows(assignments: ScheduleAssignments, team: Colaborador[]): ScheduleAssignments {
@@ -56,12 +94,9 @@ function ScheduleEditor({
   unitId,
   weekStart,
   onWeekChange,
-}: {
-  unitId: string
-  weekStart: string
-  onWeekChange: (week: string) => void
-}) {
-  const { getEscala, saveEscala } = useGestaoStore()
+  schedules,
+  onReload,
+}: WeekProps & { schedules: EscalaSemana[]; onReload: () => void }) {
   const { collaborators, collaboratorsLoading, collaboratorsError } = useUnitContext()
   const team = useMemo(
     () => collaborators.filter((c) => c.status === 'ativo').map((c): Colaborador => ({
@@ -72,10 +107,12 @@ function ScheduleEditor({
     })),
     [collaborators, unitId],
   )
-  const saved = getEscala(unitId, weekStart)
-  const previousWeek = getEscala(unitId, shiftWeek(weekStart, -1))
+  const [saved, setSaved] = useState(() => schedules.find((item) => item.weekStart === weekStart))
+  const previousWeek = schedules.find((item) => item.weekStart === shiftWeek(weekStart, -1))
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState('')
 
-  const [draft, setDraft] = useState<ScheduleAssignments>(() => ensureRows(saved?.assignments ?? {}, team))
+  const [draft, setDraft] = useState<ScheduleAssignments>(() => saved?.assignments ?? {})
   const [origem, setOrigem] = useState<EscalaSemana['origem']>(saved?.origem ?? 'manual')
   const [dirty, setDirty] = useState(false)
   const [notes, setNotes] = useState<ScheduleNote[] | null>(null)
@@ -114,6 +151,7 @@ function ScheduleEditor({
   )
 
   function handleCellChange(colaboradorId: string, day: ScheduleDayIndex, shift: ShiftCode | null) {
+    if (saving) return
     setDraft((prev) => {
       const next = ensureRows(prev, team)
       next[colaboradorId][day] = shift
@@ -133,11 +171,14 @@ function ScheduleEditor({
     timers.current.push(
       window.setTimeout(() => {
         try {
-          const teamIds = new Set(team.map((c) => c.id))
-          const workload = buildRecentWorkload(
-            getMockGestaoDataset().pontos.filter((p) => teamIds.has(p.colaboradorId)),
-            startOfToday(),
-          )
+          const workload = new Map<string, number>()
+          for (const week of schedules) {
+            if (week.weekStart >= weekStart) continue
+            for (const [id, shifts] of Object.entries(week.assignments)) {
+              const worked = shifts.filter((shift) => shift === 'manha' || shift === 'tarde').length
+              workload.set(id, (workload.get(id) ?? 0) + worked)
+            }
+          }
           const result = generateSchedule({ team, workload, previous: previousWeek?.assignments })
           setDraft(result.assignments)
           setNotes(result.notes)
@@ -174,10 +215,21 @@ function ScheduleEditor({
     setConfirmClear(false)
   }
 
-  function save() {
-    saveEscala(unitId, weekStart, assignments, origem)
-    setDirty(false)
-    setFeedback('Escala salva.')
+  async function save() {
+    if (saving) return
+    setSaving(true)
+    setSaveError('')
+    setFeedback('')
+    try {
+      const result = await saveUnitSchedule(unitId, weekStart, assignments, origem, saved?.atualizadaEm ?? null)
+      setSaved(result)
+      setDirty(false)
+      setFeedback('Escala salva e compartilhada.')
+    } catch (reason) {
+      setSaveError(reason instanceof Error ? reason.message : 'Não foi possível salvar a escala.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   const statusLabel = dirty
@@ -188,7 +240,7 @@ function ScheduleEditor({
 
   return (
     <div className="space-y-5">
-      <p className="rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-sm text-white/75">Equipe sincronizada do cadastro do RH. A escala é um rascunho salvo neste navegador; turnos e preferências ainda não são enviados ao banco.</p>
+      <p className="rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-sm text-white/75">A escala salva fica disponível para RH e administração nesta unidade.</p>
       {collaboratorsError ? <p role="alert" className="rounded-xl bg-[#5A2A29] px-4 py-3 text-sm text-white">{collaboratorsError}</p> : null}
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[var(--pv-surface)] p-4 shadow-xl">
         <div className="flex items-center gap-2">
@@ -224,21 +276,27 @@ function ScheduleEditor({
           >
             {statusLabel}
           </span>
-          <Button variant="ghost" size="sm" onClick={copyPreviousWeek} disabled={!previousWeek || aiStep !== null}>
+          <Button variant="ghost" size="sm" onClick={copyPreviousWeek} disabled={saving || collaboratorsLoading || Boolean(collaboratorsError) || !previousWeek || aiStep !== null}>
             <Copy size={14} /> Copiar semana anterior
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => setConfirmClear(true)} disabled={isEmpty || aiStep !== null}>
+          <Button variant="ghost" size="sm" onClick={() => setConfirmClear(true)} disabled={saving || isEmpty || aiStep !== null}>
             <Eraser size={14} /> Limpar
           </Button>
-          <Button variant="navy" size="sm" onClick={runAi} disabled={aiStep !== null || team.length === 0}>
+          <Button variant="navy" size="sm" onClick={runAi} disabled={saving || collaboratorsLoading || Boolean(collaboratorsError) || aiStep !== null || team.length === 0}>
             {aiStep !== null ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />} Gerar com IA
           </Button>
-          <Button size="sm" onClick={save} disabled={!dirty || aiStep !== null}>
-            <Save size={14} /> Salvar escala
+          <Button size="sm" onClick={() => void save()} disabled={saving || collaboratorsLoading || Boolean(collaboratorsError) || !dirty || aiStep !== null}>
+            <Save size={14} /> {saving ? "Salvando…" : "Salvar escala"}
           </Button>
         </div>
       </section>
 
+      {saveError ? <Alert tone="error">
+        <p>{saveError}</p>
+        <button type="button" className="mt-2 font-bold underline" onClick={() => {
+          if (!dirty || window.confirm('Recarregar a escala e descartar as alterações locais?')) onReload()
+        }}>Recarregar escala</button>
+      </Alert> : null}
       {feedback ? <Alert tone="success">{feedback}</Alert> : null}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -289,7 +347,7 @@ function ScheduleEditor({
                 <span className="font-bold">Escala ainda não montada.</span> Deixe a IA montar em segundos ou preencha
                 manualmente.
               </p>
-              <Button size="sm" variant="navy" onClick={runAi} disabled={team.length === 0}>
+              <Button size="sm" variant="navy" onClick={runAi} disabled={saving || collaboratorsLoading || Boolean(collaboratorsError) || team.length === 0}>
                 <Sparkles size={14} /> Gerar com IA
               </Button>
             </div>
@@ -433,8 +491,8 @@ function AiHowItWorks() {
     'Respeita a escala 6x1: 1 folga por pessoa',
     'Evita folgas de sexta a domingo e reforça o salão',
     'Garante 11h de descanso entre fechar e abrir a casa',
-    'Considera cargo, turno preferido e pedido de folga',
-    'Dá o domingo a quem mais trabalhou nas últimas 2 semanas',
+    'Considera os cargos no cadastro da unidade',
+    'Considera os turnos das duas últimas escalas para o rodízio de domingo',
   ]
   return (
     <section className="relative overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-[#22336A] via-[#1A2853] to-[#121D40] p-5 shadow-2xl">

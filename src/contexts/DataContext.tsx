@@ -1,3 +1,4 @@
+import { listSharedUnits, createSharedUnit, updateSharedUnit, deleteSharedUnit } from '@/lib/unitsDb'
 import {
   createContext,
   useCallback,
@@ -8,13 +9,19 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import type { CandidateStatus, Candidato, Unit, Vaga } from '@/types'
+import type { CandidateInterview, CandidateStatus, Candidato, Unit, Vaga } from '@/types'
+import { useAuth } from '@/contexts/AuthContext'
 import type { AppStore } from '@/lib/data'
 import {
   candidatoIdentity,
   deleteRemoteCandidato,
   insertCandidato,
   listCandidatos,
+  listCandidateInterviews,
+  insertInterviewCandidate,
+  moveCandidateToInterview,
+  saveCandidateInterview,
+  type InterviewCandidateInput,
   updateRemoteCandidato,
 } from '@/lib/candidatosDb'
 import { isCompleteCpf } from '@/lib/applicationForm'
@@ -83,6 +90,12 @@ interface DataContextValue {
   sharedReady: boolean
   vagasError: string
   candidatosError: string
+  interviews: Record<string, CandidateInterview>
+  interviewsError: string
+  interviewsReady: boolean
+  updateInterview: (id: string, interview: CandidateInterview) => Promise<void>
+  addInterviewCandidate: (input: InterviewCandidateInput) => Promise<void>
+  addExistingInterviewCandidate: (id: string, vagaId: string) => Promise<void>
   resetDemoData: () => void
   addVaga: (input: NewVagaInput) => Promise<string>
   updateVaga: (vagaId: string, patch: Partial<Pick<Vaga, VagaEditableField>>) => Promise<void>
@@ -155,6 +168,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [sharedReady, setSharedReady] = useState(false)
   const [vagasError, setVagasError] = useState('')
   const [candidatosError, setCandidatosError] = useState('')
+  const { isAdmin, isRh } = useAuth()
+  const [interviews, setInterviews] = useState<Record<string, CandidateInterview>>({})
+  const [interviewsError, setInterviewsError] = useState('')
+  const [interviewsReady, setInterviewsReady] = useState(false)
+  const interviewWrite = useRef(0)
   const vagaWrite = useRef(0)
   const candidatoWrite = useRef(0)
   const pullingShared = useRef(false)
@@ -171,7 +189,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     const seenVagas = vagaWrite.current
     const seenCandidatos = candidatoWrite.current
     try {
-      const [vagas, listed] = await Promise.all([listVagas(), listCandidatos()])
+      const [vagas, listed, units] = await Promise.all([listVagas(), listCandidatos(), listSharedUnits()])
       if (seenVagas !== vagaWrite.current || seenCandidatos !== candidatoWrite.current) return
 
       const candidatos = listed
@@ -181,7 +199,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       setVagasError('')
       setCandidatosError('')
       // Só lê o banco. Nunca regrava a lista do navegador em candidatos/vagas.
-      setStore((prev) => ({ ...prev, vagas, candidatos }))
+      setStore((prev) => ({ ...prev, units: sortUnits(units), vagas, candidatos }))
     } catch (err) {
       if (seenVagas !== vagaWrite.current || seenCandidatos !== candidatoWrite.current) return
       const message = err instanceof Error ? err.message : 'Não foi possível carregar o painel.'
@@ -204,6 +222,66 @@ export function DataProvider({ children }: { children: ReactNode }) {
       document.removeEventListener('visibilitychange', onFocus)
     }
   }, [pullShared])
+
+  useEffect(() => {
+    if (!isAdmin && !isRh) {
+      setInterviews({})
+      setInterviewsError('')
+      setInterviewsReady(false)
+      return
+    }
+
+    let mounted = true
+    let request = 0
+    async function refreshInterviews() {
+      const current = ++request
+      const seenWrites = interviewWrite.current
+      try {
+        const result = await listCandidateInterviews()
+        if (!mounted || current !== request) return
+        if (seenWrites === interviewWrite.current) setInterviews(result)
+        setInterviewsError('')
+        setInterviewsReady(true)
+      } catch (err) {
+        if (!mounted || current !== request) return
+        setInterviewsError(err instanceof Error ? err.message : 'Não foi possível carregar as entrevistas.')
+      }
+    }
+
+    void refreshInterviews()
+    window.addEventListener('focus', refreshInterviews)
+    return () => {
+      mounted = false
+      window.removeEventListener('focus', refreshInterviews)
+    }
+  }, [isAdmin, isRh])
+
+  const updateInterview = useCallback(async (id: string, interview: CandidateInterview) => {
+    const record = { ...interview, notes: interview.notes.trim() }
+    await saveCandidateInterview(id, record)
+    interviewWrite.current += 1
+    setInterviews((prev) => ({ ...prev, [id]: record }))
+  }, [])
+
+  const addInterviewCandidate = useCallback(async (input: InterviewCandidateInput) => {
+    const candidate = await insertInterviewCandidate(input)
+    candidatoWrite.current += 1
+    setStore((prev) => ({
+      ...prev,
+      candidatos: [candidate, ...prev.candidatos.filter((item) => item.id !== candidate.id)],
+    }))
+  }, [])
+
+  const addExistingInterviewCandidate = useCallback(async (id: string, vagaId: string) => {
+    await moveCandidateToInterview(id, vagaId)
+    candidatoWrite.current += 1
+    setStore((prev) => ({
+      ...prev,
+      candidatos: prev.candidatos.map((item) => item.id === id
+        ? { ...item, status: 'entrevista', data_inicio_treinamento: null }
+        : item),
+    }))
+  }, [])
 
   const resetDemoData = useCallback(() => {
     setStore(resetDemoStore())
@@ -433,7 +511,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       if (!trimmed) throw new Error('Informe o nome da unidade.')
       if (unitNameTaken(store.units, trimmed)) throw new Error('Já existe uma unidade com esse nome.')
 
-      const unit: Unit = { id: newId('unit'), name: trimmed }
+      const unit = await createSharedUnit(trimmed)
       setStore((prev) => ({ ...prev, units: sortUnits([...prev.units, unit]) }))
       return unit.id
     },
@@ -446,15 +524,17 @@ export function DataProvider({ children }: { children: ReactNode }) {
       if (!trimmed) throw new Error('Informe o nome da unidade.')
       if (unitNameTaken(store.units, trimmed, id)) throw new Error('Já existe uma unidade com esse nome.')
 
+      const unit = await updateSharedUnit(id, trimmed)
       setStore((prev) => ({
         ...prev,
-        units: sortUnits(prev.units.map((u) => (u.id === id ? { ...u, name: trimmed } : u))),
+        units: sortUnits(prev.units.map((u) => (u.id === id ? unit : u))),
       }))
     },
     [store.units],
   )
 
   const deleteUnit = useCallback(async (id: string) => {
+    await deleteSharedUnit(id)
     setStore((prev) => {
       const removedVagaIds = new Set(prev.vagas.filter((v) => v.unit_id === id).map((v) => v.id))
       const removedCandidatoIds = new Set(
@@ -491,6 +571,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
       sharedReady,
       vagasError,
       candidatosError,
+      interviews: isAdmin || isRh ? interviews : {},
+      interviewsError,
+      interviewsReady,
+      updateInterview,
+      addInterviewCandidate,
+      addExistingInterviewCandidate,
       resetDemoData,
       addVaga,
       updateVaga,
@@ -511,6 +597,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
       sharedReady,
       vagasError,
       candidatosError,
+      isAdmin,
+      isRh,
+      interviews,
+      interviewsError,
+      interviewsReady,
+      updateInterview,
+      addInterviewCandidate,
+      addExistingInterviewCandidate,
       resetDemoData,
       addVaga,
       updateVaga,

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { Building2, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 import { useData } from '@/contexts/DataContext'
@@ -8,7 +8,7 @@ import { EmptyState } from '@/components/Layout'
 import type { Unit } from '@/types'
 
 export function AdminUnitsPage() {
-  const { isAdmin } = useAuth()
+  const { isAdmin, isStaff } = useAuth()
   const { store, addUnit, updateUnit, deleteUnit } = useData()
 
   const [creating, setCreating] = useState(false)
@@ -18,7 +18,7 @@ export function AdminUnitsPage() {
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
 
-  if (!isAdmin) return <Navigate to="/admin/rh" replace />
+  if (!isStaff) return <Navigate to="/admin/rh" replace />
 
   function openCreate() {
     setError('')
@@ -42,7 +42,7 @@ export function AdminUnitsPage() {
   }
 
   async function save() {
-    if (!name.trim()) return
+    if (!name.trim() || saving) return
     setSaving(true)
     setError('')
     try {
@@ -116,7 +116,7 @@ export function AdminUnitsPage() {
                     </span>
                     <div className="min-w-0">
                       <h2 className="font-display text-lg leading-snug text-[var(--pv-ink)]">
-                        {unit.name}
+                        <Link to={`/admin/unidade/${unit.id}`} className="hover:underline">{unit.name}</Link>
                       </h2>
                       <p className="mt-1 text-sm text-[var(--pv-muted)]">
                         {vagas.length} vaga{vagas.length === 1 ? '' : 's'} · {candidatos.length}{' '}
@@ -124,7 +124,7 @@ export function AdminUnitsPage() {
                       </p>
                     </div>
                   </div>
-                  <div className="flex gap-1">
+                  {isAdmin ? <div className="flex gap-1">
                     <button
                       type="button"
                       aria-label="Editar unidade"
@@ -141,8 +141,9 @@ export function AdminUnitsPage() {
                     >
                       <Trash2 size={14} />
                     </button>
-                  </div>
+                  </div> : null}
                 </div>
+                <Link to={`/admin/unidade/${unit.id}/escala`} className="mt-4 inline-flex font-semibold text-[var(--pv-navy)] hover:underline">Escala da semana</Link>
               </article>
             )
           })}

@@ -1,6 +1,8 @@
 import { Link, Navigate, NavLink, Outlet, useLocation, useParams } from 'react-router-dom'
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ArrowLeft, CalendarDays, LayoutDashboard, Users } from 'lucide-react'
+import { useAuth } from '@/contexts/AuthContext'
+import type { Unit } from '@/types'
 import { useData } from '@/contexts/DataContext'
 import { cn } from '@/lib/utils'
 import { loadAdminUnitPeople, type AdminUnitPerson } from '@/lib/adminPeopleDb'
@@ -15,26 +17,48 @@ const TABS = [
 /** Casca das páginas de unidade: cabeçalho, troca de unidade e abas. */
 export function UnitLayout() {
   const { unitId = '' } = useParams()
+  const { store, sharedReady } = useData()
+  const unit = store.units.find((item) => item.id === unitId)
+
+  if (!unit) {
+    return sharedReady
+      ? <Navigate to="/admin/unidades" replace />
+      : <p role="status" className="px-5 py-6 text-sm text-white/75">Carregando unidade…</p>
+  }
+
+  return <UnitContent key={unitId} unit={unit} units={store.units} />
+}
+
+function UnitContent({ unit, units }: { unit: Unit; units: Unit[] }) {
   const { pathname } = useLocation()
-  const { store } = useData()
-  const unit = store.units.find((u) => u.id === unitId)
-  const unitName = unit?.name
-  const [people, setPeople] = useState<AdminUnitPerson[]>([])
+  const { isAdmin } = useAuth()
+  const { id: unitId } = unit
+  const [team, setTeam] = useState<AdminUnitPerson[]>([])
+  const [databaseUnitId, setDatabaseUnitId] = useState('')
   const [collaboratorsLoading, setCollaboratorsLoading] = useState(true)
   const [collaboratorsError, setCollaboratorsError] = useState('')
-  const reloadCollaborators = useCallback(async () => {
+  const [request, setRequest] = useState(0)
+
+  useEffect(() => {
+    let active = true
+    void loadAdminUnitPeople(unitId).then((snapshot) => {
+      if (!active) return
+      setTeam(snapshot.people)
+      setDatabaseUnitId(snapshot.unit_id)
+    }).catch((reason: unknown) => {
+      if (active) setCollaboratorsError(reason instanceof Error ? reason.message : 'Não foi possível carregar a equipe.')
+    }).finally(() => {
+      if (active) setCollaboratorsLoading(false)
+    })
+    return () => { active = false }
+  }, [request, unitId])
+
+  function reloadCollaborators() {
     setCollaboratorsLoading(true)
     setCollaboratorsError('')
-    setPeople([])
-    try { setPeople(unitName ? (await loadAdminUnitPeople(unitName)).people : []) }
-    catch (reason) { setCollaboratorsError(reason instanceof Error ? reason.message : 'Não foi possível carregar a equipe.') }
-    finally { setCollaboratorsLoading(false) }
-  }, [unitName])
-  useEffect(() => { void reloadCollaborators() }, [reloadCollaborators])
+    setRequest((value) => value + 1)
+  }
 
-  if (!unit) return <Navigate to="/admin" replace />
-
-  const team = people
   const activeCount = team.filter((c) => c.status === 'ativo').length
   const currentTab = TABS.find((t) => t.path && pathname.endsWith(`/${t.path}`))?.path ?? ''
   const base = `/admin/unidade/${unit.id}`
@@ -42,10 +66,10 @@ export function UnitLayout() {
   return (
     <div className="px-5 py-6 sm:px-8 sm:py-8">
       <Link
-        to="/admin"
+        to={isAdmin ? "/admin" : "/admin/unidades"}
         className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--pv-cream)]/70 transition hover:text-white"
       >
-        <ArrowLeft size={14} /> Visão geral da rede
+        <ArrowLeft size={14} /> {isAdmin ? "Visão geral da rede" : "Unidades"}
       </Link>
 
       <div className="mt-3 flex flex-wrap items-end justify-between gap-4 animate-fade-up">
@@ -59,7 +83,7 @@ export function UnitLayout() {
           </div>
         </div>
         <nav className="inline-flex rounded-xl border border-white/10 bg-white/5 p-1" aria-label="Trocar unidade">
-          {store.units.map((u) => (
+          {units.map((u) => (
             <NavLink
               key={u.id}
               to={`/admin/unidade/${u.id}${currentTab ? `/${currentTab}` : ''}`}
@@ -97,7 +121,7 @@ export function UnitLayout() {
       </nav>
 
       <div className="mt-6">
-        <Outlet context={{ unitId: unit.id, unitName: unit.name, collaborators: team, collaboratorsLoading, collaboratorsError, reloadCollaborators } satisfies UnitOutletContext} />
+        <Outlet context={{ unitId, databaseUnitId, unitName: unit.name, collaborators: team, collaboratorsLoading, collaboratorsError, reloadCollaborators } satisfies UnitOutletContext} />
       </div>
     </div>
   )

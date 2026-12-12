@@ -25,6 +25,8 @@ import { PeopleOpsPage } from '@/pages/PeopleOpsPage'
 import { CollaboratorsPage } from '@/pages/CollaboratorsPage'
 import { CollaboratorPortalPage } from '@/pages/CollaboratorPortalPage'
 import { TimeReportsPage } from '@/pages/TimeReportsPage'
+import { TimeOffPage } from '@/pages/TimeOffPage'
+import { MonthlyRhReportPage } from '@/pages/MonthlyRhReportPage'
 
 function UnknownRoute() {
   const { pathname, search, hash } = useLocation()
@@ -59,12 +61,15 @@ export default function App() {
             <Route path="/vagas/:id/candidatar" element={<PublicApplyPage />} />
             <Route path="/admin" element={<AdminShell />}>
               <Route index element={<OwnerDashboardPage />} />
+              <Route path="visao-geral" element={<OwnerDashboardPage />} />
               <Route path="unidade/:unitId" element={<UnitLayout />}>
                 <Route index element={<UnitOverviewTab />} />
                 <Route path="colaboradores" element={<UnitCollaboratorsTab />} />
                 <Route path="escala" element={<UnitScheduleTab />} />
               </Route>
               <Route path="ponto" element={<TimeReportsPage />} />
+              <Route path="folgas" element={<TimeOffPage />} />
+              <Route path="relatorios-rh" element={<MonthlyRhReportPage />} />
               <Route path="gerentes" element={<ManagersPage />} />
               <Route path="rh" element={<AdminDashboardPage />} />
               <Route path="pessoas" element={<PeopleOpsPage />} />

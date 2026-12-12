@@ -13,7 +13,7 @@ import {
 } from '@dnd-kit/core'
 import { CSS } from '@dnd-kit/utilities'
 import { useSortable, SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
-import { ArrowLeft, GripVertical, MessageCircle, Trash2, UserRound, X } from 'lucide-react'
+import { ArrowLeft, GripVertical, MessageCircle, Plus, Trash2, UserRound, X } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 import { useData } from '@/contexts/DataContext'
 import { detectPipelineDrop, statusFromDrop } from '@/lib/pipelineDnd'
@@ -23,14 +23,15 @@ import { phoneFromCandidatoInfo } from '@/lib/candidatoInfo'
 import type { Candidato, CandidateStatus, Experience, Profile } from '@/types'
 import { PIPELINE_ORDER, STATUS_META } from '@/types'
 import { Alert, Button, Field, Input, NoticeModal, StatusPill, Textarea } from '@/components/ui'
+import { AddInterviewCandidateModal, CandidateInterviewForm, InterviewStatusPill } from '@/components/CandidateDetailModal'
 import { ProfileAnswers } from '@/components/ProfileAnswers'
 
 type CandFull = Omit<Candidato, 'profile'> & { profile?: Profile | null; experiences?: Experience[] }
 
 export function AdminVagaPage() {
   const { id } = useParams()
-  const { user, isStaff } = useAuth()
-  const { store, getVaga, getCandidatosByVaga, updateCandidatoStatus, deleteCandidato, deleteVaga, sendMessage } =
+  const { user, isStaff, isAdmin, isRh } = useAuth()
+  const { store, sharedReady, vagasError, getVaga, getCandidatosByVaga, updateCandidatoStatus, deleteCandidato, deleteVaga, sendMessage } =
     useData()
 
   const vaga = id ? getVaga(id) : undefined
@@ -43,6 +44,7 @@ export function AdminVagaPage() {
     }))
   }, [id, getCandidatosByVaga, store])
 
+  const [addingInterview, setAddingInterview] = useState(false)
   const [activeId, setActiveId] = useState<string | null>(null)
   const [selected, setSelected] = useState<CandFull | null>(null)
   const [notifyOpen, setNotifyOpen] = useState(false)
@@ -73,11 +75,14 @@ export function AdminVagaPage() {
   }, [cands])
 
   if (!isStaff) return <Navigate to="/admin/login" replace />
+  if (!vaga && !sharedReady) {
+    return <p role="status" className="px-5 py-16 text-sm text-[var(--pv-cream)]">Carregando a vaga…</p>
+  }
   if (!vaga) {
     return (
       <div className="px-5 py-16 sm:px-8">
         <p className="font-display text-2xl text-[#F7F4EC]">Vaga não encontrada</p>
-        <p className="mt-2 text-sm text-[var(--pv-cream)]/70">Ela pode ter sido removida.</p>
+        <p className="mt-2 text-sm text-[var(--pv-cream)]/70">{vagasError || 'Ela pode ter sido removida.'}</p>
         <Link
           to="/admin/quadro"
           className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--pv-terracotta)]"
@@ -174,6 +179,7 @@ export function AdminVagaPage() {
               key={status}
               status={status}
               items={columns[status]}
+              onAdd={status === 'entrevista' && (isAdmin || isRh) ? () => setAddingInterview(true) : undefined}
               onOpen={setSelected}
               onMove={moveCandidate}
               onDelete={(c) => {
@@ -191,6 +197,10 @@ export function AdminVagaPage() {
         </div>
         <DragOverlay>{activeCand ? <CandCard cand={activeCand} dragging /> : null}</DragOverlay>
       </DndContext>
+
+      {addingInterview ? (
+        <AddInterviewCandidateModal vagas={[vaga]} initialVagaId={vagaId} onClose={() => setAddingInterview(false)} />
+      ) : null}
 
       {selected && (
         <aside className="fixed inset-y-0 right-0 z-30 w-full max-w-md overflow-y-auto border-l border-[#E7E2D3] bg-[#FBF9F3] shadow-2xl">
@@ -222,6 +232,8 @@ export function AdminVagaPage() {
                 </p>
               ) : null}
             </section>
+
+            <CandidateInterviewForm key={selected.id} candidateId={selected.id} />
 
             <Button
               variant="danger"
@@ -349,10 +361,12 @@ export function AdminVagaPage() {
 function KanbanColumn({
   status,
   items,
+  onAdd,
   onOpen,
   onMove,
   onDelete,
 }: {
+  onAdd?: () => void
   status: CandidateStatus
   items: CandFull[]
   onOpen: (c: CandFull) => void
@@ -373,6 +387,7 @@ function KanbanColumn({
         <span className="rounded-full bg-white/20 px-2 py-0.5 text-xs font-bold text-white">{items.length}</span>
       </div>
       <div className="flex flex-1 flex-col gap-2.5 overflow-y-auto p-3">
+        {onAdd ? <Button variant="outline" size="sm" onClick={onAdd}><Plus size={14} /> Adicionar pessoa</Button> : null}
         <SortableContext id={status} items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
           {items.map((cand) => (
             <SortableCand
@@ -432,6 +447,7 @@ function CandCard({
   onDelete?: () => void
   dragging?: boolean
 }) {
+  const { interviews, interviewsReady } = useData()
   return (
     <div className={`rounded-[10px] border border-[#E7E2D3] bg-white p-3 shadow-sm ${dragging ? 'ring-2 ring-[var(--pv-terracotta)]' : ''}`}>
       <div className="flex items-start gap-2">
@@ -448,6 +464,9 @@ function CandCard({
           <div className="mt-1 text-[11.5px] text-[#6B664F]">{cand.profile?.city || cand.profile?.desired_role || 'Candidato'}</div>
         </button>
       </div>
+      {cand.status === 'entrevista' && interviewsReady ? (
+        <div className="mt-2"><InterviewStatusPill interviewed={interviews[cand.id]?.interviewed ?? false} /></div>
+      ) : null}
       {onMove ? (
         <label className="mt-2 block" onPointerDown={(event) => event.stopPropagation()}>
           <span className="sr-only">Passar para outra etapa</span>

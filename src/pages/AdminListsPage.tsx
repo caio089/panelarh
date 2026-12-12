@@ -6,7 +6,7 @@ import { useData } from '@/contexts/DataContext'
 import { countByStatus } from '@/lib/data'
 import { generateVagaDraft } from '@/lib/aiVaga'
 import { Alert, Button, Field, Input, Modal, PageHeader, Select, StatusPill, Textarea } from '@/components/ui'
-import { CandidateDetailModal, type CandidateDetailData } from '@/components/CandidateDetailModal'
+import { AddInterviewCandidateModal, CandidateDetailModal, InterviewStatusPill, type CandidateDetailData } from '@/components/CandidateDetailModal'
 import { EmptyState } from '@/components/Layout'
 import { STATUS_META, type CandidateStatus, type Vaga } from '@/types'
 import { formatDateBR } from '@/lib/utils'
@@ -241,6 +241,7 @@ export function AdminVagasListPage() {
                 <h2 className="mt-1 font-display text-xl leading-snug text-[var(--pv-ink)]">{vaga.titulo}</h2>
                 <p className="mt-2 line-clamp-2 text-sm text-[var(--pv-muted)]">{vaga.descricao}</p>
                 <div className="mt-4 flex flex-wrap gap-1.5">
+                  {vaga.regime ? <StatusPill label={vaga.regime} color="#655D4B" bg="#F1EDE0" /> : null}
                   <StatusPill label={`${cands.length} candidatos`} color="#1B2A57" bg="#EEF0F4" />
                   {counts.entrevista ? (
                     <StatusPill
@@ -452,6 +453,7 @@ function VagaFormModal({
                 <option>Temporário</option>
                 <option>Estágio</option>
                 <option>PJ</option>
+                <option>Freelancer</option>
               </Select>
             </Field>
           </div>
@@ -522,7 +524,10 @@ function statusFromQuery(value: string | null): 'all' | CandidateStatus {
 
 export function AdminCandidatesPage() {
   const { isAdmin, isRh, profile } = useAuth()
-  const { store, deleteCandidato } = useData()
+  const { store, deleteCandidato, interviews, interviewsReady, interviewsError } = useData()
+  const canManageInterviews = isAdmin || isRh
+  const [addingInterview, setAddingInterview] = useState(false)
+  const [interviewFilter, setInterviewFilter] = useState('all')
   const [listError, setListError] = useState('')
 
   const unitIds = useMemo(
@@ -567,11 +572,15 @@ export function AdminCandidatesPage() {
         if (unitFilter !== 'all' && vaga?.unit_id !== unitFilter) return false
         if (vagaFilter !== 'all' && c.vaga_id !== vagaFilter) return false
         if (statusFilter !== 'all' && c.status !== statusFilter) return false
+        if (canManageInterviews && interviewsReady && interviewFilter !== 'all') {
+          const interviewed = interviews[c.id]?.interviewed ?? false
+          if (interviewed !== (interviewFilter === 'yes')) return false
+        }
         if (q.trim() && !c.nome.toLowerCase().includes(q.trim().toLowerCase())) return false
         return true
       })
       .sort((a, b) => +new Date(b.criado_em) - +new Date(a.criado_em))
-  }, [store, vagaIds, unitFilter, vagaFilter, statusFilter, q])
+  }, [store, vagaIds, unitFilter, vagaFilter, statusFilter, q, canManageInterviews, interviewsReady, interviewFilter, interviews])
 
   function openCandidate(c: (typeof candidatos)[number]) {
     const vaga = store.vagas.find((v) => v.id === c.vaga_id) || null
@@ -596,6 +605,18 @@ export function AdminCandidatesPage() {
             : 'Encontre uma pessoa, abra a candidatura e defina o próximo passo.'
         }
       />
+
+      {canManageInterviews && statusFilter !== 'banco' ? (
+        <div className="mt-4">
+          <Button onClick={() => setAddingInterview(true)} disabled={scopedVagas.length === 0}>
+            <Plus size={15} /> Adicionar pessoa à entrevista
+          </Button>
+        </div>
+      ) : null}
+
+      {canManageInterviews && interviewsError ? (
+        <div className="mt-4"><Alert tone="error">{interviewsError}</Alert></div>
+      ) : null}
 
       {listError ? (
         <div className="mt-4">
@@ -645,6 +666,15 @@ export function AdminCandidatesPage() {
             ))}
           </Select>
         </Field>
+        {canManageInterviews ? (
+          <Field label="Entrevista" labelClassName="text-[var(--pv-cream)]/75">
+            <Select aria-label="Entrevista" value={interviewFilter} onChange={(e) => setInterviewFilter(e.target.value)} disabled={!interviewsReady}>
+              <option value="all">Todas</option>
+              <option value="yes">Já entrevistado</option>
+              <option value="no">Não entrevistado</option>
+            </Select>
+          </Field>
+        ) : null}
       </div>
 
       <div className="mt-6 overflow-hidden rounded-2xl bg-[var(--pv-surface)] shadow-xl">
@@ -656,6 +686,7 @@ export function AdminCandidatesPage() {
                 <th className="px-5 py-4 font-bold">Vaga</th>
                 <th className="px-5 py-4 font-bold">Unidade</th>
                 <th className="px-5 py-4 font-bold">Status</th>
+                {canManageInterviews ? <th className="px-5 py-4 font-bold">Entrevista</th> : null}
                 <th className="px-5 py-4 font-bold" />
               </tr>
             </thead>
@@ -686,6 +717,11 @@ export function AdminCandidatesPage() {
                         bg={STATUS_META[c.status].bg}
                       />
                     </td>
+                    {canManageInterviews ? (
+                      <td className="px-5 py-3.5">
+                        {interviewsReady ? <InterviewStatusPill interviewed={interviews[c.id]?.interviewed ?? false} /> : '—'}
+                      </td>
+                    ) : null}
                     <td className="px-5 py-3.5 text-right">
                       <div className="flex justify-end gap-3">
                         <button
@@ -720,7 +756,7 @@ export function AdminCandidatesPage() {
               })}
               {candidatos.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-5 py-12 text-center text-[#A9A493]">
+                  <td colSpan={canManageInterviews ? 6 : 5} className="px-5 py-12 text-center text-[#A9A493]">
                     {statusFilter === 'banco'
                       ? 'Ninguém no banco de talentos ainda'
                       : 'Nenhum candidato com esses filtros'}
@@ -732,6 +768,19 @@ export function AdminCandidatesPage() {
         </div>
       </div>
 
+      {addingInterview ? (
+        <AddInterviewCandidateModal
+          vagas={vagasForUnit}
+          initialVagaId={vagaFilter === 'all' ? undefined : vagaFilter}
+          onClose={() => setAddingInterview(false)}
+          onAdded={(addedVagaId) => {
+            setVagaFilter(addedVagaId)
+            setQ('')
+            setInterviewFilter('all')
+            setStatusFilter('entrevista')
+          }}
+        />
+      ) : null}
       <CandidateDetailModal open={Boolean(detail)} data={detail} onClose={() => setDetail(null)} />
     </div>
   )

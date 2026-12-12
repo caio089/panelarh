@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Activity, ArrowRight, CalendarClock, ClipboardList, FileClock, FileText, HeartPulse, RefreshCw, ShieldAlert, Sparkles, Users, UserRoundCheck } from 'lucide-react'
+import { Activity, ArrowRight, Building2, CalendarClock, ClipboardList, FileClock, FileText, HeartPulse, RefreshCw, ShieldAlert, Sparkles, Users, UserRoundCheck } from 'lucide-react'
 import { CompetitionAdminPanel } from '@/features/dirceu/CompetitionAdminPanel'
 import { shiftIsoDate, todayInFortaleza, formatRangeLabel, isIsoDate } from '@/features/dirceu/day'
 import { useAuth } from '@/contexts/AuthContext'
-import { type AdminOverview, loadAdminOverview } from '@/lib/adminOverviewDb'
+import { MonthlyRhOccurrences } from '@/components/MonthlyRhOccurrences'
+import { PageHeader } from '@/components/ui'
+import { type AdminOverview, type AdminUnitOption, listAdminOverviewUnits, loadAdminOverview } from '@/lib/adminOverviewDb'
 
 type Range = { from: string; to: string }
 type Choice = '7' | '30' | '90' | 'custom'
@@ -46,6 +48,15 @@ function SimpleCount({ label, value, color }: { label: string; value: number; co
 }
 
 export function OwnerDashboardPage() {
+  const { isRh } = useAuth()
+  if (isRh) return <div className="space-y-6 px-5 py-6 sm:px-8 sm:py-8">
+    <PageHeader title="Visão geral do RH" description="Acompanhe as ocorrências mensais das unidades da rede." />
+    <MonthlyRhOccurrences summary />
+  </div>
+  return <OwnerOverview />
+}
+
+function OwnerOverview() {
   const [choice, setChoice] = useState<Choice>('30')
   const [appliedPresetDays, setAppliedPresetDays] = useState<7 | 30 | 90 | undefined>(30)
   const [range, setRange] = useState<Range>(() => presetRange(30))
@@ -53,6 +64,8 @@ export function OwnerDashboardPage() {
   const [rangeError, setRangeError] = useState('')
   const [refreshKey, setRefreshKey] = useState(0)
   const [overview, setOverview] = useState<AdminOverview | null>(null)
+  const [units, setUnits] = useState<AdminUnitOption[]>([])
+  const [unitId, setUnitId] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const { signOut } = useAuth()
@@ -65,14 +78,20 @@ export function OwnerDashboardPage() {
       setOverview(null)
       setLoading(true)
       setError('')
-      loadAdminOverview(range.from, range.to).then((data) => {
+      loadAdminOverview(range.from, range.to, unitId).then((data) => {
         if (active) setOverview(data)
       }).catch((cause: unknown) => {
         if (active) { setOverview(null); setError(cause instanceof Error ? cause.message : 'Não foi possível carregar o painel.') }
       }).finally(() => { if (active) setLoading(false) })
     }, 0)
     return () => { active = false; window.clearTimeout(timer) }
-  }, [range, refreshKey])
+  }, [range, refreshKey, unitId])
+
+  useEffect(() => {
+    listAdminOverviewUnits().then(setUnits).catch((cause: unknown) => {
+      setError(cause instanceof Error ? cause.message : 'Não foi possível carregar as unidades.')
+    })
+  }, [])
 
   function applyPreset(days: 7 | 30 | 90) {
     const next = presetRange(days)
@@ -100,6 +119,7 @@ export function OwnerDashboardPage() {
   const weekly = overview?.weekly_candidates ?? []
   const maxWeekly = Math.max(1, ...weekly.map((item) => item.count))
   const updatedAt = overview?.generated_at ? new Date(overview.generated_at).toLocaleString('pt-BR', { timeZone: 'America/Fortaleza', dateStyle: 'short', timeStyle: 'short' }) : ''
+  const selectedUnit = units.find((unit) => unit.id === unitId)
 
   return <div className="min-w-0 space-y-6 px-4 py-6 sm:px-8 sm:py-8">
     <header className="relative overflow-hidden rounded-[30px] bg-[radial-gradient(circle_at_88%_12%,#354B88_0%,transparent_38%),linear-gradient(125deg,#0B1730,#17244A_65%,#25305B)] p-6 text-white shadow-2xl sm:p-8">
@@ -109,7 +129,7 @@ export function OwnerDashboardPage() {
         <h1 className="mt-2 font-display text-3xl leading-tight sm:text-4xl">{greeting()}, Matheus e Andressa.</h1>
         <p className="mt-2 text-sm text-white/70">Candidatos, equipe, faltas e operação da rede em um só lugar.</p>
         <p className="mt-3 flex items-center gap-2 text-xs text-white/55"><Activity size={14} />{updatedAt ? `Dados atualizados em ${updatedAt}` : 'Consultando dados da rede'}</p>
-      </div><button type="button" onClick={() => setRefreshKey((value) => value + 1)} disabled={loading} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 text-sm font-semibold transition hover:bg-white/20 disabled:opacity-50"><RefreshCw size={16} className={loading ? 'animate-spin' : ''} /> Atualizar tudo</button></div>
+      </div><div className="flex flex-wrap gap-2"><Link to="/admin/relatorios-rh" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 text-sm font-semibold hover:bg-white/20"><FileText size={16} /> Relatório mensal</Link><button type="button" onClick={() => setRefreshKey((value) => value + 1)} disabled={loading} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 text-sm font-semibold transition hover:bg-white/20 disabled:opacity-50"><RefreshCw size={16} className={loading ? 'animate-spin' : ''} /> Atualizar tudo</button></div></div>
     </header>
 
     <section className="rounded-[24px] border border-white/10 bg-white/5 p-4 sm:p-5" aria-label="Período da visão geral">
@@ -124,14 +144,20 @@ export function OwnerDashboardPage() {
         <button type="button" onClick={applyCustom} className="min-h-11 rounded-xl bg-[#F4B942] px-5 text-sm font-bold text-[#15213D]">Aplicar período</button>
         {rangeError ? <p role="alert" className="w-full text-sm text-[#FFB2A0]">{rangeError}</p> : null}
       </div> : null}
+      <div className="mt-4 flex flex-wrap items-end gap-3 border-t border-white/10 pt-4">
+        <label className="min-w-[220px] flex-1 text-xs font-semibold text-white/70">Unidade
+          <span className="relative mt-1 flex items-center"><Building2 size={16} className="pointer-events-none absolute left-3 text-white/55" /><select aria-label="Filtrar por unidade" value={unitId} onChange={(event) => setUnitId(event.target.value)} className="block min-h-11 w-full appearance-none rounded-xl border border-white/20 bg-[#172448] py-2 pl-9 pr-3 text-sm text-white"><option value="">Toda a rede</option>{units.map((unit) => <option key={unit.id} value={unit.id}>{unit.name}</option>)}</select></span>
+        </label>
+        <p className="pb-2 text-xs text-white/55">{selectedUnit ? `Exibindo apenas os dados de ${selectedUnit.name}.` : 'Exibindo os dados consolidados de todas as unidades.'}</p>
+      </div>
     </section>
 
     {error ? <div role="alert" className="rounded-2xl border border-[#F5B49D] bg-[#5A2A29] p-5 text-sm text-white"><p>{error}</p><div className="mt-3 flex flex-wrap gap-3"><button className="font-bold underline" onClick={() => setRefreshKey((value) => value + 1)}>Tentar novamente</button><button className="font-bold underline" onClick={() => void signOut().then(() => navigate('/admin/login', { replace: true }))}>Entrar novamente</button></div></div> : null}
     {loading && !overview ? <div role="status" className="rounded-2xl bg-white/10 p-8 text-sm text-white/70">Carregando o panorama da rede…</div> : null}
 
     {overview ? <section aria-label="Indicadores principais" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      <Metric label="Candidaturas novas" value={candidates?.new ?? 0} detail={`${number(candidates?.total ?? 0)} cadastradas no total`} icon={<Users size={22} />} tone="cream" />
-      <Metric label="Colaboradores ativos" value={overview.units.reduce((sum, unit) => sum + unit.headcount, 0)} detail="Equipe cadastrada na rede" icon={<HeartPulse size={22} />} tone="mint" />
+      <Metric label="Candidaturas novas" value={candidates?.new ?? 0} detail={`${number(candidates?.total ?? 0)} cadastradas ${selectedUnit ? 'na unidade' : 'no total'}`} icon={<Users size={22} />} tone="cream" />
+      <Metric label="Colaboradores ativos" value={overview.units.reduce((sum, unit) => sum + unit.headcount, 0)} detail={selectedUnit ? `Equipe de ${selectedUnit.name}` : 'Equipe cadastrada na rede'} icon={<HeartPulse size={22} />} tone="mint" />
       <Metric label="Faltas" value={occurrences?.absences ?? 0} detail="No período selecionado" icon={<ShieldAlert size={22} />} tone="peach" />
       <Metric label="Advertências" value={occurrences?.warnings ?? 0} detail="No período selecionado" icon={<ClipboardList size={22} />} tone="blue" />
     </section> : null}
@@ -145,8 +171,26 @@ export function OwnerDashboardPage() {
           <p className="mt-3 text-xs text-white/65">{number(occurrences?.medical_notes ?? 0)} atestados · {number(occurrences?.suspensions ?? 0)} suspensões</p>
           <div className="mt-4 divide-y divide-white/10">{overview.recent_occurrences.length ? overview.recent_occurrences.map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-1 py-3 text-sm"><span><strong>{item.collaborator_name}</strong><span className="ml-2 text-white/60">{item.unit_name}</span></span><span className="text-xs text-[#FFD8B1]">{item.kind === 'falta' ? 'Falta' : item.kind === 'advertencia' ? 'Advertência' : 'Suspensão'} · {dateLabel(item.occurred_on)}</span></div>) : <p className="py-4 text-sm text-white/65">Nenhuma falta, advertência ou suspensão registrada neste período.</p>}</div>
         </section>
-        <section className="rounded-[28px] bg-[#1C3554] p-5 shadow-xl sm:p-7"><div className="flex flex-wrap items-start justify-between gap-3"><SectionTitle eyebrow="Rede" title="Colaboradores por unidade" description="Equipe, ocorrências e vagas em cada casa." /><Link to="/admin/colaboradores" className="inline-flex items-center gap-1 text-sm font-semibold text-[#F4B942] hover:underline">Abrir cadastro <ArrowRight size={15} /></Link></div>
-          <div className="mt-5 grid gap-3 sm:grid-cols-2">{overview.units.map((unit) => <article key={unit.id} className="min-w-0 rounded-2xl bg-white/10 p-4 text-white"><h3 className="truncate font-display text-xl">{unit.name}</h3><div className="mt-3 grid grid-cols-2 gap-2 text-sm"><span><strong className="block text-lg">{number(unit.headcount)}</strong><span className="text-white/60">colaboradores</span></span><span><strong className="block text-lg">{number(unit.absences)}</strong><span className="text-white/60">faltas</span></span><span><strong className="block text-lg">{number(unit.warnings)}</strong><span className="text-white/60">advertências</span></span><span><strong className="block text-lg">{number(unit.active_vacancies)}</strong><span className="text-white/60">vagas abertas</span></span></div><p className="mt-3 border-t border-white/10 pt-3 text-xs text-white/65">{unit.new_candidates} candidatos novos · {unit.interviews} em entrevista</p></article>)}</div>
+        <section className="rounded-[28px] bg-[#1C3554] p-5 shadow-xl sm:p-7"><div className="flex flex-wrap items-start justify-between gap-3"><SectionTitle eyebrow={selectedUnit ? 'Unidade selecionada' : 'Rede'} title={selectedUnit ? selectedUnit.name : 'Colaboradores por unidade'} description={selectedUnit ? 'Equipe, ocorrências e vagas desta unidade.' : 'Equipe, ocorrências e vagas em cada casa.'} /><Link to="/admin/colaboradores" className="inline-flex items-center gap-1 text-sm font-semibold text-[#F4B942] hover:underline">Abrir cadastro <ArrowRight size={15} /></Link></div>
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">{overview.units.map((unit) => (
+            <article key={unit.id} className="min-w-0 rounded-2xl bg-white/10 p-4 text-white">
+              <h3 className="truncate font-display text-xl">{unit.name}</h3>
+              <p className="mt-2 text-sm text-white/70">{number(unit.headcount)} colaboradores ativos · {number(unit.active_vacancies)} vagas abertas</p>
+              <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
+                {[
+                  { label: 'Faltas', records: unit.absences, people: unit.people_with_absences },
+                  { label: 'Atestados', records: unit.medical_notes, people: unit.people_with_medical_notes },
+                  { label: 'Suspensões', records: unit.suspensions, people: unit.people_with_suspensions },
+                ].map((item) => <div key={item.label}>
+                  <dt className="text-white/70">{item.label}</dt>
+                  <dd className="font-bold">{number(item.records)} registros</dd>
+                  <dd className="text-xs text-white/65">{number(item.people)} pessoas</dd>
+                </div>)}
+                <div><dt className="text-white/70">Advertências</dt><dd className="font-bold">{number(unit.warnings)} registros</dd></div>
+              </dl>
+              <p className="mt-3 border-t border-white/10 pt-3 text-xs text-white/65">{unit.new_candidates} candidatos novos · {unit.interviews} em entrevista</p>
+            </article>
+          ))}</div>
         </section>
       </div>
 

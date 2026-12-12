@@ -14,6 +14,8 @@ import {
   KeyRound,
   HeartHandshake,
   FileClock,
+  CalendarDays,
+  ClipboardList,
   type LucideIcon,
 } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
@@ -51,6 +53,8 @@ const STATIC_GROUPS: NavGroup[] = [
       { to: '/admin/colaboradores', label: 'Colaboradores', icon: Users },
       { to: '/admin/pessoas', label: 'Central RH e DP', icon: HeartHandshake },
       { to: '/admin/ponto', label: 'Ponto e horas', icon: FileClock },
+      { to: '/admin/folgas', label: 'Folgas', icon: CalendarDays },
+      { to: '/admin/relatorios-rh', label: 'Relatório mensal', icon: ClipboardList },
       { to: '/admin/rh', label: 'Painel de vagas', icon: PieChart },
     ],
   },
@@ -65,6 +69,8 @@ const RH_GROUPS: NavGroup[] = [
     title: 'Comece aqui',
     items: [
       { to: '/admin/rh', label: 'Início do RH', icon: LayoutDashboard },
+      { to: '/admin/visao-geral', label: 'Visão geral', icon: PieChart },
+      { to: '/admin/unidades', label: 'Cadastro de unidades', icon: Building2 },
     ],
   },
   {
@@ -81,6 +87,8 @@ const RH_GROUPS: NavGroup[] = [
     items: [
       { to: '/admin/colaboradores', label: 'Colaboradores', icon: Users },
       { to: '/admin/ponto', label: 'Ponto e horas', icon: FileClock },
+      { to: '/admin/folgas', label: 'Folgas', icon: CalendarDays },
+      { to: '/admin/relatorios-rh', label: 'Relatório mensal', icon: ClipboardList },
       { to: '/admin/pessoas', label: 'Central RH e DP', icon: HeartHandshake },
       { to: '/admin/acesso', label: 'Acesso do RH', icon: KeyRound },
     ],
@@ -101,11 +109,11 @@ export function AdminShell() {
     title: 'Unidades',
     items: store.units.map((u) => ({ to: `/admin/unidade/${u.id}`, label: u.name, icon: Store })),
   }
-  const groups = (isRh ? RH_GROUPS : [STATIC_GROUPS[0], unitGroup, ...STATIC_GROUPS.slice(1)])
+  const groups = (isRh ? [RH_GROUPS[0], unitGroup, ...RH_GROUPS.slice(1)] : [STATIC_GROUPS[0], unitGroup, ...STATIC_GROUPS.slice(1)])
     .map((g) => ({ ...g, items: g.items.filter((item) => !item.adminOnly || isAdmin) }))
     .filter((g) => g.items.length > 0)
   const who = isRh
-    ? { title: 'Equipe de RH', detail: 'Recrutamento e seleção' }
+    ? { title: 'Equipe de RH', detail: 'Pessoas, unidades e seleção' }
     : { title: 'Matheus & Andressa', detail: 'Sócios · acesso total' }
 
   return (
