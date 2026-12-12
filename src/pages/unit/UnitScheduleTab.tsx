@@ -4,15 +4,18 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
+  Download,
   Eraser,
   Loader2,
+  MessageCircle,
   Save,
   ShieldCheck,
   Sparkles,
   TriangleAlert,
   Users,
 } from 'lucide-react'
-import { Alert, Button } from '@/components/ui'
+import { Alert, Button, Modal, Select, Textarea } from '@/components/ui'
+import { scheduleCsv, scheduleExportFilename, scheduleWhatsAppText } from '@/lib/scheduleExport'
 import { cn } from '@/lib/utils'
 import { loadUnitSchedules, saveUnitSchedule } from '@/lib/unitSchedulesDb'
 import { analyzeSchedule, emptyWeek } from '@/features/gestao/escala/analysis'
@@ -97,7 +100,7 @@ function ScheduleEditor({
   schedules,
   onReload,
 }: WeekProps & { schedules: EscalaSemana[]; onReload: () => void }) {
-  const { collaborators, collaboratorsLoading, collaboratorsError } = useUnitContext()
+  const { unitName, collaborators, collaboratorsLoading, collaboratorsError } = useUnitContext()
   const team = useMemo(
     () => collaborators.filter((c) => c.status === 'ativo').map((c): Colaborador => ({
       id: c.id, unitId, nome: c.full_name, cargo: c.job_title,
@@ -119,6 +122,9 @@ function ScheduleEditor({
   const [aiStep, setAiStep] = useState<number | null>(null)
   const [confirmClear, setConfirmClear] = useState(false)
   const [feedback, setFeedback] = useState('')
+  const [sharing, setSharing] = useState(false)
+  const [sharePerson, setSharePerson] = useState('')
+  const [copyNotice, setCopyNotice] = useState('')
   const timers = useRef<number[]>([])
 
   useEffect(() => () => timers.current.forEach((t) => window.clearTimeout(t)), [])
@@ -142,6 +148,31 @@ function ScheduleEditor({
   )
 
   const isEmpty = Object.values(assignments).every((week) => week.every((s) => s === null))
+  const canExport = Boolean(saved) && !dirty && !saving && !collaboratorsLoading && !collaboratorsError && aiStep === null && !isEmpty && team.length > 0
+  const exportInput = { unitName, weekStart, people: team, assignments: saved?.assignments ?? {} }
+  const shareText = scheduleWhatsAppText({
+    ...exportInput,
+    people: sharePerson ? team.filter((person) => person.id === sharePerson) : team,
+  })
+
+  function exportCsv() {
+    if (!canExport) return
+    const url = URL.createObjectURL(new Blob([scheduleCsv(exportInput)], { type: 'text/csv;charset=utf-8' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = scheduleExportFilename(unitName, weekStart)
+    link.click()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+
+  async function copyMessage() {
+    try {
+      await navigator.clipboard.writeText(shareText)
+      setCopyNotice('Mensagem copiada. Cole na conversa ou no grupo.')
+    } catch {
+      setCopyNotice('Selecione o texto abaixo e copie para colar no WhatsApp.')
+    }
+  }
   const isCurrentWeek = weekStart === getWeekStart()
   const blockingCount = analysis.issues.filter((i) => i.severity !== 'info').length
   const folgasOk = team.filter((c) => analysis.people[c.id]?.folgas === 1).length
@@ -290,6 +321,33 @@ function ScheduleEditor({
           </Button>
         </div>
       </section>
+
+      <section className="space-y-2 rounded-2xl bg-[var(--pv-surface)] p-4 shadow-xl">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="ghost" size="sm" onClick={exportCsv} disabled={!canExport}><Download size={14} /> Exportar CSV</Button>
+          <Button variant="navy" size="sm" onClick={() => { setSharePerson(''); setCopyNotice(''); setSharing(true) }} disabled={!canExport}><MessageCircle size={14} /> WhatsApp</Button>
+        </div>
+        <p className="text-xs text-[var(--pv-muted)]">{dirty ? 'Salve as alterações para exportar ou compartilhar a escala atualizada.' : !saved ? 'Monte e salve a escala para liberar a exportação e o WhatsApp.' : 'Exporte para abrir em uma planilha ou compartilhe a semana salva com a equipe.'}</p>
+      </section>
+
+      <Modal open={sharing} title="Compartilhar escala" onClose={() => setSharing(false)} wide>
+        <div className="space-y-4">
+          <p className="text-sm text-[var(--pv-muted)]">Confira a escala salva. No WhatsApp, escolha o contato ou grupo e confirme o envio.</p>
+          <label className="block text-sm font-semibold text-[var(--pv-ink)]">Quem aparece na mensagem
+            <Select value={sharePerson} onChange={(event) => { setSharePerson(event.target.value); setCopyNotice('') }} className="mt-1">
+              <option value="">Toda a equipe</option>
+              {team.map((person) => <option key={person.id} value={person.id}>{person.nome}</option>)}
+            </Select>
+          </label>
+          <Textarea aria-label="Prévia da mensagem da escala" readOnly value={shareText} rows={12} onFocus={(event) => event.target.select()} />
+          {copyNotice ? <p role="status" className="text-sm text-[var(--pv-ink)]">{copyNotice}</p> : null}
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => void copyMessage()}><Copy size={14} /> Copiar mensagem</Button>
+            <Button disabled={!canExport} onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(shareText)}`, '_blank', 'noopener,noreferrer')}><MessageCircle size={14} /> Abrir WhatsApp</Button>
+          </div>
+          <p className="text-xs text-[var(--pv-muted)]">Para equipes grandes, você também pode copiar a mensagem ou anexar o CSV exportado na conversa.</p>
+        </div>
+      </Modal>
 
       {saveError ? <Alert tone="error">
         <p>{saveError}</p>
