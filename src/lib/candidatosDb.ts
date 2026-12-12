@@ -118,14 +118,16 @@ export async function updateRemoteCandidato(
   patch: { status: CandidateStatus; data_inicio_treinamento: string | null },
 ) {
   const supabase = requireDatabase()
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('candidatos')
     .update({
       status: patch.status,
       data_inicio_treinamento: patch.status === 'aprovada' ? patch.data_inicio_treinamento : null,
     })
     .eq('id', candidatoId)
-  if (error) throw new Error('Não foi possível atualizar o candidato.')
+    .select('id, status, data_inicio_treinamento')
+    .single()
+  if (error || !data || data.status !== patch.status) throw new Error('Não foi possível gravar a etapa do candidato. Tente novamente.')
 }
 
 export async function deleteRemoteCandidato(candidatoId: string) {

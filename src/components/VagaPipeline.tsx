@@ -2,9 +2,9 @@ import { Link } from 'react-router-dom'
 import { ArrowUpRight } from 'lucide-react'
 import { useData } from '@/contexts/DataContext'
 import { InterviewStatusPill } from '@/components/CandidateDetailModal'
-import { STATUS_META, type CandidateStatus, type Vaga } from '@/types'
+import { PIPELINE_ORDER, STATUS_META, type CandidateStatus, type Vaga } from '@/types'
 
-const STAGES: CandidateStatus[] = ['pendente', 'entrevista', 'aprovada', 'banco']
+const STAGES = PIPELINE_ORDER
 
 export function VagaPipeline({
   vaga,
@@ -34,7 +34,7 @@ export function VagaPipeline({
           Mover no quadro <ArrowUpRight size={15} />
         </Link>
       </header>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         {STAGES.map((status) => {
           const people = candidatos.filter((candidato) => candidato.status === status)
           const meta = STATUS_META[status]

@@ -514,10 +514,10 @@ function VagaFormModal({
   )
 }
 
-const STATUS_FILTERS: CandidateStatus[] = ['pendente', 'entrevista', 'aprovada', 'banco']
+const STATUS_FILTERS: CandidateStatus[] = ['pendente', 'entrevista', 'aprovada', 'reprovada', 'banco']
 
 function statusFromQuery(value: string | null): 'all' | CandidateStatus {
-  if (value === 'reprovada' || value === 'banco') return 'banco'
+  if (value === 'reprovada' || value === 'banco') return value
   if (value === 'pendente' || value === 'entrevista' || value === 'aprovada') return value
   return 'all'
 }
@@ -554,7 +554,7 @@ export function AdminCandidatesPage() {
       (prev) => {
         const updated = new URLSearchParams(prev)
         if (next === 'all') updated.delete('status')
-        else updated.set('status', next === 'reprovada' ? 'banco' : next)
+        else updated.set('status', next)
         return updated
       },
       { replace: true },

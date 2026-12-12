@@ -97,16 +97,16 @@ export function AdminVagaPage() {
   const vagaUnitName = vaga.unitName
   const vagaId = vaga.id
 
-  function moveCandidate(candId: string, nextStatus: CandidateStatus) {
+  async function moveCandidate(candId: string, nextStatus: CandidateStatus) {
     const cand = cands.find((item) => item.id === candId)
-    let status = nextStatus === 'reprovada' ? 'banco' : nextStatus
+    const status = nextStatus
     if (!cand || cand.status === status) return
     if (status === 'aprovada') {
       setPendingStatus({ id: candId, status })
       setTrainingDate('')
       return
     }
-    updateCandidatoStatus(candId, status)
+    if (!await updateCandidatoStatus(candId, status)) return
     setSelected({ ...cand, status })
     setNotifyError('')
     setNotifyBody(
@@ -328,9 +328,9 @@ export function AdminVagaPage() {
                 Cancelar
               </Button>
               <Button
-                onClick={() => {
+                onClick={async () => {
                   const cand = cands.find((c) => c.id === pendingStatus.id)
-                  updateCandidatoStatus(pendingStatus.id, 'aprovada', trainingDate || null)
+                  if (!await updateCandidatoStatus(pendingStatus.id, 'aprovada', trainingDate || null)) return
                   setPendingStatus(null)
                   if (cand) {
                     setSelected({ ...cand, status: 'aprovada' })
@@ -401,7 +401,7 @@ function KanbanColumn({
         </SortableContext>
         {items.length === 0 ? (
           <p className="py-6 text-center text-[12px] italic text-[#A9A493]">
-            {status === 'reprovada' ? 'Solte aqui para ir ao banco de talentos' : 'Arraste o cartão para cá'}
+            Arraste o cartão para cá
           </p>
         ) : null}
       </div>
@@ -472,10 +472,10 @@ function CandCard({
           <span className="sr-only">Passar para outra etapa</span>
           <select
             className="w-full rounded-lg border border-[#E7E2D3] bg-[#FBF9F3] px-2 py-1.5 text-[11.5px] font-semibold text-[var(--pv-navy)]"
-            value={cand.status === 'reprovada' ? 'banco' : cand.status}
+            value={cand.status}
             onChange={(event) => onMove(cand.id, event.target.value as CandidateStatus)}
           >
-            {PIPELINE_ORDER.filter((status) => status !== 'reprovada').map((status) => (
+            {PIPELINE_ORDER.map((status) => (
               <option key={status} value={status}>
                 {STATUS_META[status].label}
               </option>

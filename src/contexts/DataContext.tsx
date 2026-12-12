@@ -100,7 +100,7 @@ interface DataContextValue {
   addVaga: (input: NewVagaInput) => Promise<string>
   updateVaga: (vagaId: string, patch: Partial<Pick<Vaga, VagaEditableField>>) => Promise<void>
   deleteVaga: (vagaId: string) => Promise<void>
-  updateCandidatoStatus: (candidatoId: string, status: CandidateStatus, dataInicio?: string | null) => void
+  updateCandidatoStatus: (candidatoId: string, status: CandidateStatus, dataInicio?: string | null) => Promise<boolean>
   finishVagaSelection: (
     vagaId: string,
     candidatoId: string,
@@ -344,24 +344,28 @@ export function DataProvider({ children }: { children: ReactNode }) {
   }, [store.candidatos])
 
   const updateCandidatoStatus = useCallback(
-    (candidatoId: string, status: CandidateStatus, dataInicio?: string | null) => {
-      const nextStatus: CandidateStatus = status === 'reprovada' ? 'banco' : status
-      const trainingDate = nextStatus === 'aprovada' ? dataInicio || null : null
+    async (candidatoId: string, status: CandidateStatus, dataInicio?: string | null) => {
+      const trainingDate = status === 'aprovada' ? dataInicio || null : null
       candidatoWrite.current += 1
-      setStore((prev) => ({
-        ...prev,
-        candidatos: prev.candidatos.map((c) =>
-          c.id === candidatoId
-            ? { ...c, status: nextStatus, data_inicio_treinamento: trainingDate }
-            : c,
-        ),
-      }))
-      void updateRemoteCandidato(candidatoId, {
-        status: nextStatus,
-        data_inicio_treinamento: trainingDate,
-      }).catch((err: unknown) => {
+      try {
+        await updateRemoteCandidato(candidatoId, {
+          status,
+          data_inicio_treinamento: trainingDate,
+        })
+        setStore((prev) => ({
+          ...prev,
+          candidatos: prev.candidatos.map((c) => c.id === candidatoId
+            ? { ...c, status, data_inicio_treinamento: trainingDate }
+            : c),
+        }))
+        setCandidatosError('')
+        return true
+      } catch (err) {
         setCandidatosError(err instanceof Error ? err.message : 'Não foi possível atualizar o candidato.')
-      })
+        return false
+      } finally {
+        candidatoWrite.current += 1
+      }
     },
     [],
   )
