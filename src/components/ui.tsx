@@ -29,7 +29,7 @@ export function Button({
         size === 'md' && 'rounded-[10px] px-4 py-2.5 text-sm',
         size === 'lg' && 'rounded-xl px-5 py-3 text-[15px]',
         variant === 'primary' &&
-          'bg-[var(--pv-terracotta)] text-white shadow-[0_8px_20px_rgba(225,91,63,0.28)] hover:bg-[var(--pv-terracotta-deep)]',
+          'bg-[var(--pv-terracotta)] text-white shadow-[0_10px_22px_rgba(225,91,63,0.32)] transition hover:bg-[var(--pv-terracotta-deep)] [@media(hover:hover)]:hover:-translate-y-0.5',
         variant === 'ghost' &&
           'border border-[var(--pv-line-strong)] bg-transparent text-[var(--pv-muted)] hover:bg-[#F7F4EC] hover:text-[var(--pv-navy)]',
         variant === 'outline' &&
@@ -162,12 +162,12 @@ export function PageHeader({
   light?: boolean
 }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-4">
       <div className="min-w-0 max-w-2xl">
         {eyebrow ? <p className="pv-eyebrow">{eyebrow}</p> : null}
         <h1
           className={cn(
-            'font-display text-3xl sm:text-4xl',
+            'font-display text-[1.7rem] leading-tight sm:text-3xl lg:text-4xl',
             eyebrow ? 'mt-1' : '',
             light ? 'text-[var(--pv-navy)]' : 'text-[#F7F4EC]',
           )}
@@ -180,7 +180,11 @@ export function PageHeader({
           </p>
         ) : null}
       </div>
-      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+      {actions ? (
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto [&_button]:w-full sm:[&_button]:w-auto">
+          {actions}
+        </div>
+      ) : null}
     </div>
   )
 }

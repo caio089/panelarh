@@ -237,6 +237,7 @@ export function PublicApplyPage() {
         </Link>
 
         <div className="mt-5 rounded-2xl border border-white/10 bg-[var(--pv-surface)] p-5 shadow-xl sm:p-7">
+          <img src="/logo-panela-horizontal.png" alt="Panela Velha" className="mb-4 h-9 w-auto object-contain" />
           <p className="pv-eyebrow">Candidatura</p>
           <h1 className="mt-1 font-display text-2xl text-[var(--pv-navy)] sm:text-3xl">{vaga.titulo}</h1>
           <p className="mt-1 text-sm text-[var(--pv-muted)]">

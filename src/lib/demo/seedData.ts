@@ -6,6 +6,7 @@ export const HOUSE_UNITS: Unit[] = [
   { id: 'unit-dirceu', name: 'Dirceu' },
   { id: 'unit-promorar', name: 'Promorar' },
   { id: 'unit-mocambinho', name: 'Mocambinho' },
+  { id: 'unit-panela-grill', name: 'Panela Grill' },
 ]
 
 export function withHouseUnits(units: Unit[]): Unit[] {

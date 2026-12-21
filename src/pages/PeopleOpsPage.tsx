@@ -91,7 +91,7 @@ function Overview({ overview, loading, error, onRetry }: { overview: PeopleOpsOv
   return (
     <div className="mt-6 space-y-6">
       <section className="relative overflow-hidden border-t-[3px] border-[var(--pv-terracotta)] bg-[#111D3B] p-5 sm:p-6">
-        <span aria-hidden="true" className="pointer-events-none absolute -right-3 -top-14 font-display text-[140px] leading-none text-white/[.04]">PV</span>
+        <img src="/logo-panela-velha.png" alt="" aria-hidden="true" className="pointer-events-none absolute -right-2 -top-6 h-32 w-auto select-none opacity-[0.12]" />
         <div className="relative flex flex-wrap items-center justify-between gap-4">
           <div><p className="text-[11px] font-extrabold uppercase tracking-[1.5px] text-white/75">Mesa de trabalho</p><h2 className="mt-1 font-display text-2xl text-white">Tudo que o RH precisa, sem misturar com candidatos.</h2><p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/85">Candidatos ficam em Recrutamento. Colaboradores têm cadastro operacional, por unidade, em uma área própria.</p></div>
           <span className="border border-white/25 px-3 py-2 text-xs font-bold text-white">RH + DP</span>

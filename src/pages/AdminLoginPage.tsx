@@ -1,6 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Shield } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 import { BrandMark } from '@/components/Layout'
 import { Alert, Button, Field, Input } from '@/components/ui'
@@ -37,18 +36,15 @@ export function AdminLoginPage() {
       </div>
 
       <div className="animate-fade-up relative w-full max-w-[440px]">
-        <div className="mb-7 flex justify-center">
-          <Link to="/" aria-label="Voltar ao início">
+        <div className="mb-6 flex justify-center">
+          <Link to="/" aria-label="Voltar ao início" className="pv-brand-plate rounded-[28px] px-5 py-4">
             <BrandMark />
           </Link>
         </div>
 
         <div className="rounded-2xl border border-white/10 bg-[var(--pv-surface)] p-7 shadow-[0_30px_80px_rgba(0,0,0,0.45)] sm:p-8">
-          <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--pv-navy)] text-[var(--pv-cream)]">
-            <Shield size={18} />
-          </div>
-          <p className="pv-eyebrow text-center">Acesso restrito</p>
-          <h1 className="mt-1 text-center font-display text-[24px] text-[var(--pv-navy)]">
+          <p className="pv-eyebrow text-center">Casa desde 2018</p>
+          <h1 className="mt-1 text-center font-display text-[26px] text-[var(--pv-navy)]">
             Painel do RH
           </h1>
           <p className="mt-2 text-center text-[13px] leading-relaxed text-[var(--pv-muted)]">

@@ -414,7 +414,7 @@ function CompetitionDashboard() {
       <div className="relative mx-auto flex min-h-[calc(100vh-2.5rem)] max-w-[1800px] flex-col">
         <header className="flex items-center justify-between gap-5 border-b border-white/12 pb-5 lg:pb-7">
           <div className="flex items-center gap-3 sm:gap-4">
-            <span className="font-display text-2xl tracking-tight text-[#EFE3C4] sm:text-3xl">Panela Velha</span>
+            <img src="/logo-panela-horizontal.png" alt="Panela Velha" className="h-10 w-auto object-contain sm:h-12" />
             <span className="hidden h-8 w-px bg-white/20 sm:block" />
             <p className="hidden text-sm font-bold uppercase tracking-[0.22em] text-[#EFE3C4]/80 sm:block">Liga Panela Velha</p>
           </div>
@@ -551,7 +551,7 @@ function TvUnitDashboard({ unitId, unitName }: { unitId: string; unitName: strin
       <div className="relative mx-auto grid h-full max-w-[1800px] grid-rows-[auto_minmax(0,1fr)] gap-3 lg:gap-4">
         <header className="flex min-h-12 items-center justify-between gap-4 border-b border-white/12 px-1 pb-3">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="font-display text-2xl tracking-tight text-[#EFE3C4] lg:text-3xl">Panela Velha</span>
+            <img src="/logo-panela-horizontal.png" alt="Panela Velha" className="h-10 w-auto object-contain sm:h-12" />
             <span className="h-7 w-px bg-white/20" />
             <div className="min-w-0"><p className="truncate text-sm font-extrabold uppercase tracking-[0.16em]">Operação · {unitName}</p><p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-white/40">Turno {data?.date ? data.date.split('-').reverse().slice(0, 2).join('/') : '—'} · Atualizado {formatKdsTime(updatedAt.toISOString())}</p></div>
           </div>

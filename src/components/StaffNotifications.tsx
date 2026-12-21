@@ -51,7 +51,24 @@ export function StaffNotifications() {
   const [message, setMessage] = useState('')
   const previous = useRef<Record<string, number> | null>(null)
   const currentPreferences = useRef(preferences)
+  const panel = useRef<HTMLDivElement>(null)
   currentPreferences.current = preferences
+
+  useEffect(() => {
+    if (!open) return
+    const onPointer = (event: MouseEvent) => {
+      if (!panel.current?.contains(event.target as Node)) setOpen(false)
+    }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false)
+    }
+    window.addEventListener('mousedown', onPointer)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('mousedown', onPointer)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [open])
 
   useEffect(() => {
     setPreferences(savedPreferences(accountKey))
@@ -136,9 +153,9 @@ export function StaffNotifications() {
     localStorage.setItem(accountKey, JSON.stringify(next))
   }
 
-  return <div className="relative">
+  return <div className="relative" ref={panel}>
     <button type="button" aria-label={unread ? 'Avisos, há novidades' : 'Abrir avisos'} aria-expanded={open} onClick={() => { setOpen((value) => !value); setUnread(false) }} className="relative flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-white/20 text-[var(--pv-cream)] hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white"><Bell size={20} />{unread ? <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-[var(--pv-terracotta)]" /> : null}</button>
-    {open ? <div className="fixed inset-x-3 top-16 z-50 max-h-[min(75dvh,600px)] overflow-y-auto border border-[var(--pv-line)] bg-[var(--pv-surface)] p-4 text-[var(--pv-ink)] shadow-2xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:w-[360px]">
+    {open ? <div className="fixed inset-x-3 top-[4.35rem] z-50 max-h-[min(75dvh,600px)] overflow-y-auto border border-[var(--pv-line)] bg-[var(--pv-surface)] p-4 text-[var(--pv-ink)] shadow-2xl lg:absolute lg:inset-x-auto lg:right-0 lg:top-12 lg:w-[360px]">
       <div className="flex items-center justify-between gap-3"><div><p className="font-display text-xl">Avisos do Panela</p><p className="text-xs text-[var(--pv-muted)]">Atualizados a cada 2 minutos com o painel aberto</p></div><button type="button" aria-label="Preferências de avisos" onClick={() => setSettings((value) => !value)} className="flex min-h-11 min-w-11 items-center justify-center rounded-lg hover:bg-white"><Settings2 size={18} /></button></div>
       {settings ? <div className="mt-4 space-y-1 border-t border-[var(--pv-line)] pt-3"><p className="mb-2 text-xs font-semibold text-[var(--pv-muted)]">Escolha o que quer acompanhar neste navegador</p>{CATEGORIES.map(({ id, label }) => <label key={id} className="flex min-h-11 items-center gap-3 rounded-lg px-2 text-sm hover:bg-white"><input type="checkbox" checked={preferences[id]} onChange={() => toggle(id)} className="h-5 w-5 accent-[var(--pv-terracotta)]" />{label}</label>)}<button type="button" onClick={() => void enableBrowserNotifications()} disabled={permission === 'granted'} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-[var(--pv-navy)] px-3 text-sm font-bold text-white disabled:bg-[var(--pv-success)]">{permission === 'granted' ? <Check size={16} /> : <BellOff size={16} />}{permission === 'granted' ? 'Avisos do navegador ativos' : 'Ativar avisos do navegador'}</button><p className="text-xs leading-relaxed text-[var(--pv-muted)]">Os avisos do navegador funcionam enquanto esta página está aberta. Para avisos com o aplicativo fechado, ainda será necessário configurar envio push no servidor.</p></div> : <div className="mt-4 divide-y divide-[var(--pv-line)] border-t border-[var(--pv-line)]">{visible.length ? visible.map((item) => <Link key={item.category} to={item.to} onClick={() => setOpen(false)} className="flex min-h-14 items-center justify-between gap-3 py-3 text-sm hover:text-[var(--pv-terracotta)]"><span>{item.label}</span><strong className="rounded-full bg-white px-2 py-1 tabular-nums">{item.count}</strong></Link>) : <p className="py-5 text-sm text-[var(--pv-muted)]">Nenhum aviso nas categorias escolhidas.</p>}</div>}
       {message ? <p role="status" className="mt-3 text-xs text-[var(--pv-muted)]">{message}</p> : null}

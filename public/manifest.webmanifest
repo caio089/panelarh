@@ -8,6 +8,7 @@
   "background_color": "#F7F2E8",
   "theme_color": "#1B2A57",
   "icons": [
-    { "src": "/app-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+    { "src": "/logo-panela-velha.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/app-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
   ]
 }

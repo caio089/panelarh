@@ -5,12 +5,29 @@ import { Button } from '@/components/ui'
 import { cn } from '@/lib/utils'
 import type { ReactNode } from 'react'
 
-export function BrandMark({ compact = false }: { compact?: boolean }) {
+export function BrandMark({
+  compact = false,
+  layout = 'stacked',
+}: {
+  compact?: boolean
+  layout?: 'stacked' | 'horizontal'
+}) {
+  const horizontal = layout === 'horizontal'
   return (
     <img
-      src="/logo-panela-velha.png"
+      src={horizontal ? '/logo-panela-horizontal.png' : '/logo-panela-velha.png'}
       alt="Panela Velha"
-      className={cn('w-auto object-contain', compact ? 'h-10' : 'h-14 sm:h-16')}
+      className={cn(
+        'w-auto max-w-full object-contain object-left',
+        !compact && 'drop-shadow-[0_8px_18px_rgba(0,0,0,0.28)]',
+        horizontal
+          ? compact
+            ? 'h-8 sm:h-10'
+            : 'h-11 sm:h-[3.15rem]'
+          : compact
+            ? 'h-12'
+            : 'h-[4.25rem] sm:h-[4.75rem]',
+      )}
     />
   )
 }
@@ -20,11 +37,11 @@ export function PublicHeader() {
 
   return (
     <header className="sticky top-0 z-30 border-b border-white/10 bg-[#0E1730]/78 backdrop-blur-xl">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-3.5">
-        <Link to="/" aria-label="Panela Velha — início" className="min-w-0">
-          <BrandMark />
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:gap-3 sm:px-5 sm:py-3.5">
+        <Link to="/" aria-label="Panela Velha — início" className="pv-brand-plate min-w-0 max-w-[11rem] shrink rounded-2xl px-2.5 py-1 sm:max-w-none sm:px-3 sm:py-1.5">
+          <BrandMark layout="horizontal" compact />
         </Link>
-        <nav className="flex items-center gap-1.5 sm:gap-2">
+        <nav className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <NavLink
             to="/"
             className={({ isActive }) =>
@@ -92,11 +109,13 @@ export function PublicFooter() {
 export function LoadingScreen({ text = 'Carregando…' }: { text?: string }) {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center gap-5 px-6">
-      <img
-        src="/logo-panela-velha.png"
-        alt="Panela Velha"
-        className="pv-logo-breathe h-[72px] w-auto object-contain drop-shadow-lg"
-      />
+      <div className="pv-brand-plate rounded-[28px] px-6 py-5">
+        <img
+          src="/logo-panela-velha.png"
+          alt="Panela Velha"
+          className="pv-logo-breathe h-[72px] w-auto object-contain"
+        />
+      </div>
       <div className="text-center">
         <p className="font-display tracking-wide text-[var(--pv-cream)]">{text}</p>
         <div className="mx-auto mt-4 h-1 w-28 overflow-hidden rounded-full bg-white/10">

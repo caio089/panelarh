@@ -125,7 +125,7 @@ function OwnerOverview() {
 
   return <div className="min-w-0 space-y-6 px-4 py-6 sm:px-8 sm:py-8">
     <header className="relative overflow-hidden border-b-2 border-[#E15B3F] bg-[#111D3B] p-6 text-white sm:p-8">
-      <div className="pointer-events-none absolute -right-8 -top-16 font-display text-[180px] leading-none text-white/[.035]" aria-hidden="true">PV</div>
+      <img src="/logo-panela-velha.png" alt="" aria-hidden="true" className="pointer-events-none absolute -right-4 -top-8 h-40 w-auto select-none opacity-[0.12] sm:h-52" />
       <div className="relative flex flex-wrap items-start justify-between gap-5"><div className="max-w-2xl">
         <p className="text-xs font-bold uppercase tracking-[.2em] text-[#F7A483]">Panela Velha / Visão geral</p>
         <h1 className="mt-2 font-display text-3xl leading-tight sm:text-4xl">{greeting()}, Matheus e Andressa.</h1>

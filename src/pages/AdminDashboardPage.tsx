@@ -70,18 +70,18 @@ export function AdminDashboardPage() {
   return (
     <div className="mx-auto max-w-6xl px-5 py-6 sm:px-8 sm:py-8">
       <PageHeader
-        eyebrow="Panela Velha / RH"
+        eyebrow="Panela Velha · Recrutamento"
         title="O que você precisa fazer?"
-        description="Comece pela próxima ação. As outras funções ficam no menu ao lado."
+        description="Comece pela próxima ação. As outras funções ficam no menu."
       />
 
       <section className="mt-6 border-l-4 border-[var(--pv-terracotta)] bg-[#FBF9F3] px-5 py-5 shadow-lg sm:flex sm:items-center sm:justify-between sm:gap-6">
-        <div className="flex gap-3">
+        <div className="flex min-w-0 gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F8E8E3] text-[var(--pv-terracotta)]">
             <NextIcon size={19} />
           </span>
-          <div>
-            <p className="font-display text-xl text-[var(--pv-ink)]">{nextAction.title}</p>
+          <div className="min-w-0">
+            <p className="font-display text-xl break-words text-[var(--pv-ink)]">{nextAction.title}</p>
             <p className="mt-1 max-w-2xl text-sm leading-relaxed text-[var(--pv-muted)]">{nextAction.description}</p>
           </div>
         </div>

@@ -544,6 +544,7 @@ export function AdminCandidatesPage() {
   const [q, setQ] = useState('')
   const [unitFilter, setUnitFilter] = useState('all')
   const [vagaFilter, setVagaFilter] = useState('all')
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const [detail, setDetail] = useState<CandidateDetailData | null>(null)
 
   function setStatusFilter(next: string) {
@@ -631,10 +632,19 @@ export function AdminCandidatesPage() {
         </div>
       ) : null}
 
-      <div className="mt-5 grid gap-3 rounded-2xl border border-white/10 bg-white/5 p-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-5 rounded-2xl border border-white/10 bg-white/5 p-4">
         <Field label="Nome" labelClassName="text-[var(--pv-cream)]/75">
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nome" />
         </Field>
+        <button
+          type="button"
+          className="mt-3 flex min-h-11 w-full items-center justify-between text-sm font-bold text-[#F7F4EC] sm:hidden"
+          aria-expanded={filtersOpen}
+          onClick={() => setFiltersOpen((open) => !open)}
+        >
+          {filtersOpen ? 'Ocultar filtros' : 'Mais filtros'}
+        </button>
+        <div className={`mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 ${filtersOpen ? 'grid' : 'hidden sm:grid'}`}>
         <Field label="Unidade" labelClassName="text-[var(--pv-cream)]/75">
           <Select
             value={unitFilter}
@@ -682,6 +692,7 @@ export function AdminCandidatesPage() {
             </Select>
           </Field>
         ) : null}
+        </div>
       </div>
 
       <div className="mt-6 overflow-hidden rounded-2xl bg-[var(--pv-surface)] shadow-xl">
@@ -690,7 +701,7 @@ export function AdminCandidatesPage() {
             const vaga = store.vagas.find((v) => v.id === c.vaga_id)
             const unit = store.units.find((u) => u.id === vaga?.unit_id)
             return <article key={c.id} className="p-4 text-[var(--pv-ink)]">
-              <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><h2 className="font-display text-lg">{c.nome}</h2><p className="mt-1 text-xs text-[var(--pv-muted)]">{vaga?.titulo || 'Vaga não encontrada'} · {unit?.name || 'Unidade não informada'}</p></div><StatusPill label={STATUS_META[c.status].label} color={STATUS_META[c.status].color} bg={STATUS_META[c.status].bg} /></div>
+              <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0 flex-1"><h2 className="font-display text-lg break-words">{c.nome}</h2><p className="mt-1 text-xs text-[var(--pv-muted)]">{vaga?.titulo || 'Vaga não encontrada'} · {unit?.name || 'Unidade não informada'}</p></div><StatusPill label={STATUS_META[c.status].label} color={STATUS_META[c.status].color} bg={STATUS_META[c.status].bg} /></div>
               <p className="mt-2 text-xs text-[var(--pv-muted)]">Candidatura de {formatDateBR(c.criado_em)}{canManageInterviews && interviewsReady ? ` · ${interviews[c.id]?.interviewed ? 'Entrevistado' : 'Ainda sem entrevista'}` : ''}</p>
               <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[var(--pv-line)] pt-3">
                 <button type="button" onClick={() => openCandidate(c)} className="min-h-11 flex-1 rounded-lg bg-[var(--pv-terracotta)] px-3 text-sm font-bold text-white">Abrir candidatura</button>

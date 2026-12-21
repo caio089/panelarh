@@ -173,7 +173,8 @@ export function AdminVagaPage() {
         onDragCancel={() => setActiveId(null)}
         onDragEnd={onDragEnd}
       >
-        <div className="pv-scroll flex gap-4 overflow-x-auto px-5 py-6 sm:px-8">
+        <p className="px-5 pt-4 text-xs text-[#EFE3C4]/70 sm:hidden">Deslize para o lado para mudar de etapa. No celular, use Passar para.</p>
+        <div className="pv-scroll flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 py-5 sm:gap-4 sm:px-8">
           {PIPELINE_ORDER.map((status) => (
             <KanbanColumn
               key={status}
@@ -203,7 +204,7 @@ export function AdminVagaPage() {
       ) : null}
 
       {selected && (
-        <aside className="fixed inset-y-0 right-0 z-30 w-full max-w-md overflow-y-auto border-l border-[#E7E2D3] bg-[#FBF9F3] shadow-2xl">
+        <aside className="fixed inset-x-0 bottom-0 z-40 max-h-[min(88dvh,720px)] w-full overflow-y-auto rounded-t-2xl border border-[#E7E2D3] bg-[#FBF9F3] pb-[calc(4.5rem+env(safe-area-inset-bottom))] shadow-2xl lg:inset-y-0 lg:right-0 lg:left-auto lg:max-h-none lg:max-w-md lg:rounded-none lg:border-l lg:pb-0">
           <div className="flex items-start justify-between border-b border-[#E7E2D3] bg-white px-5 py-4">
             <div>
               <p className="text-[11px] font-bold uppercase tracking-[1px] text-[var(--pv-terracotta)]">Perfil</p>
@@ -272,8 +273,8 @@ export function AdminVagaPage() {
       )}
 
       {notifyOpen && selected && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-[rgba(14,23,48,0.55)] p-5">
-          <div className="w-full max-w-md rounded-2xl bg-[#FBF9F3] p-5 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-[rgba(14,23,48,0.55)] p-4 sm:items-center sm:p-5">
+          <div className="w-full max-w-md rounded-2xl bg-[#FBF9F3] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl">
             <h3 className="font-display text-xl text-[var(--pv-navy)]">Enviar no WhatsApp</h3>
             <p className="mt-1 text-sm text-[var(--pv-muted)]">
               A mensagem abre no WhatsApp com o número do candidato.
@@ -315,8 +316,8 @@ export function AdminVagaPage() {
       )}
 
       {pendingStatus && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-[rgba(14,23,48,0.55)] p-5">
-          <div className="w-full max-w-md rounded-2xl bg-[#FBF9F3] p-5 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-[rgba(14,23,48,0.55)] p-4 sm:items-center sm:p-5">
+          <div className="w-full max-w-md rounded-2xl bg-[#FBF9F3] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl">
             <h3 className="font-display text-xl text-[var(--pv-navy)]">Aprovar candidato</h3>
             <div className="mt-4">
               <Field label="Data de início do treinamento">
@@ -378,7 +379,7 @@ function KanbanColumn({
   return (
     <section
       ref={setNodeRef}
-      className={`flex max-h-[calc(100vh-200px)] w-[280px] min-w-[280px] flex-shrink-0 flex-col rounded-[14px] bg-[rgba(247,244,236,0.97)] shadow-xl ${
+      className={`flex max-h-[calc(100dvh-13rem)] w-[min(86vw,20rem)] min-w-[min(86vw,20rem)] flex-shrink-0 snap-start flex-col rounded-[14px] bg-[rgba(247,244,236,0.97)] shadow-xl sm:w-[280px] sm:min-w-[280px] ${
         isOver ? 'ring-2 ring-[var(--pv-terracotta)]' : ''
       }`}
     >
@@ -471,7 +472,7 @@ function CandCard({
         <label className="mt-2 block" onPointerDown={(event) => event.stopPropagation()}>
           <span className="sr-only">Passar para outra etapa</span>
           <select
-            className="w-full rounded-lg border border-[#E7E2D3] bg-[#FBF9F3] px-2 py-1.5 text-[11.5px] font-semibold text-[var(--pv-navy)]"
+            className="min-h-11 w-full rounded-lg border border-[#E7E2D3] bg-[#FBF9F3] px-2 text-[13px] font-semibold text-[var(--pv-navy)]"
             value={cand.status}
             onChange={(event) => onMove(cand.id, event.target.value as CandidateStatus)}
           >

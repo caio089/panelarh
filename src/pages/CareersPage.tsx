@@ -25,7 +25,7 @@ export function CareersPage() {
               alt="Panela Velha"
               className="mb-6 h-16 w-auto object-contain sm:h-20"
             />
-            <p className="pv-eyebrow">Carreiras</p>
+            <p className="pv-eyebrow">Carreiras · Casa desde 2018</p>
             <h1 className="mt-3 font-display text-[2.5rem] leading-[1.08] text-[#F7F4EC] sm:text-5xl lg:text-[58px]">
               Venha fazer parte
               <br />

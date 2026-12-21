@@ -143,11 +143,16 @@ export function AdminShell() {
 
   return (
     <div className="pv-admin-shell min-h-screen lg:grid lg:grid-cols-[264px_minmax(0,1fr)]">
-      {menuOpen ? <button type="button" aria-label="Fechar menu" onClick={() => setMenuOpen(false)} className="fixed inset-0 z-40 bg-[#080f21]/75 lg:hidden" /> : null}
-      <aside ref={drawer} id="admin-menu" aria-label="Menu principal" onClick={(event) => { if ((event.target as HTMLElement).closest('a')) setMenuOpen(false) }} className={`pv-admin-nav fixed inset-y-0 left-0 z-50 flex w-[min(84vw,310px)] flex-col border-r border-[#34405e] shadow-2xl transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:w-auto lg:translate-x-0 lg:shadow-none ${menuOpen ? 'visible translate-x-0' : 'invisible -translate-x-full lg:visible'}`}>
-        <div className="border-b pv-nav-rule px-5 py-5">
-          <div className="flex items-start justify-between gap-2"><BrandMark /><button type="button" aria-label="Fechar menu" onClick={() => { setMenuOpen(false); menuButton.current?.focus() }} className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-white lg:hidden"><X size={20} /></button></div>
-          <p className="pv-nav-kicker mt-4 text-[10px] font-bold uppercase tracking-[.22em]">Gente & operação</p>
+      {menuOpen ? <button type="button" aria-label="Fechar menu" onClick={() => setMenuOpen(false)} className="animate-fade-in fixed inset-0 z-40 bg-[#080f21]/75 lg:hidden" /> : null}
+      <aside ref={drawer} id="admin-menu" aria-label="Menu principal" onClick={(event) => { if ((event.target as HTMLElement).closest('a')) setMenuOpen(false) }} className={`pv-admin-nav fixed inset-y-0 left-0 z-50 flex w-[min(84vw,310px)] flex-col border-r border-[#34405e] shadow-2xl transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] lg:sticky lg:top-0 lg:h-screen lg:w-auto lg:translate-x-0 lg:shadow-none ${menuOpen ? 'visible translate-x-0' : 'invisible -translate-x-full lg:visible'}`}>
+        <div className="border-b pv-nav-rule px-4 py-4">
+          <div className="flex items-start justify-between gap-2">
+            <Link to={isRh ? '/admin/rh' : '/admin'} aria-label="Panela Velha" className="pv-brand-plate min-w-0 max-w-[12.5rem] rounded-2xl px-2.5 py-2">
+              <BrandMark layout="horizontal" compact />
+            </Link>
+            <button type="button" aria-label="Fechar menu" onClick={() => { setMenuOpen(false); menuButton.current?.focus() }} className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-white lg:hidden"><X size={20} /></button>
+          </div>
+          <p className="pv-nav-kicker mt-4 px-1 text-[10px] font-bold uppercase tracking-[.22em]">Gente & operação</p>
           <div className="mt-3 flex items-center gap-2.5 border-l-2 border-[var(--pv-terracotta)] bg-white/5 px-3 py-2.5">
             <div className="flex -space-x-2">
               {isRh ? (
@@ -191,29 +196,93 @@ export function AdminShell() {
         </div>
       </aside>
 
-      <div className="pv-admin-main min-w-0 pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-0">
-        {!menuOpen ? <div className="fixed right-4 top-2 z-40 lg:sticky lg:right-auto lg:top-0 lg:flex lg:h-14 lg:justify-end lg:border-b lg:border-white/10 lg:bg-[#172344] lg:px-8 lg:py-1.5"><StaffNotifications /></div> : null}
+      <div className="pv-admin-main min-w-0 pb-[calc(6.25rem+env(safe-area-inset-bottom))] lg:pb-0">
+        <div className="sticky top-0 z-30 flex min-h-16 items-center gap-2 border-b border-white/10 bg-[#141d38]/92 px-3 py-2 backdrop-blur lg:h-16 lg:justify-end lg:px-8">
+          <button
+            ref={menuButton}
+            type="button"
+            aria-label="Abrir menu"
+            aria-controls="admin-menu"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen(true)}
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-[var(--pv-cream)] lg:hidden"
+          >
+            <Menu size={24} />
+          </button>
+          <Link to={isRh ? '/admin/rh' : '/admin'} aria-label="Panela Velha" className="pv-brand-plate min-w-0 max-w-[9.5rem] shrink overflow-hidden rounded-xl px-2 py-1 sm:max-w-[14rem] lg:hidden">
+            <BrandMark layout="horizontal" compact />
+          </Link>
+          <div className="ml-auto">
+            <StaffNotifications />
+          </div>
+        </div>
         {candidatosError ? (
           <p className="border-b border-[#E15B3F]/40 bg-[#3A1420] px-5 py-3 text-sm text-[#F7F4EC]">
             {candidatosError}
           </p>
         ) : null}
-        <div className="sticky top-0 z-30 flex min-h-16 items-center justify-between gap-2 border-b border-white/10 bg-[#172344]/95 px-4 py-2 backdrop-blur lg:hidden">
-          <button ref={menuButton} type="button" aria-label="Abrir menu" aria-controls="admin-menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)} className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-[var(--pv-cream)]"><Menu size={24} /></button>
-          <p className="min-w-0 truncate font-display text-lg text-[var(--pv-cream)]">Panela Velha</p>
-          <div className="min-h-11 min-w-11" aria-hidden="true" />
+        <div key={pathname} className="pv-page-in">
+          <Outlet />
         </div>
-        <Outlet />
       </div>
-      <nav aria-label="Acesso rápido" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-[#45516b] bg-[#111d3b] pb-[env(safe-area-inset-bottom)] text-[#e9ddc5] lg:hidden">
-        {[
-          { to: isRh ? '/admin/rh' : '/admin', label: 'Início', icon: LayoutDashboard },
-          { to: '/admin/colaboradores', label: 'Pessoas', icon: Users },
-          { to: '/admin/relatorios-rh', label: 'Relatórios', icon: ClipboardList },
-        ].map((item) => <Link key={item.to} to={item.to} aria-current={pathname === item.to ? 'page' : undefined} className="flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] aria-[current=page]:text-[#ff9b7b]"><item.icon size={20} />{item.label}</Link>)}
-        <button type="button" onClick={() => setMenuOpen(true)} className="flex min-h-16 flex-col items-center justify-center gap-1 text-[11px]"><Menu size={20} /> Mais</button>
-      </nav>
+      <QuickNav pathname={pathname} isRh={isRh} hidden={menuOpen} onMore={() => setMenuOpen(true)} />
     </div>
+  )
+}
+
+function QuickNav({
+  pathname,
+  isRh,
+  hidden,
+  onMore,
+}: {
+  pathname: string
+  isRh: boolean
+  hidden?: boolean
+  onMore: () => void
+}) {
+  const items = isRh
+    ? [
+        { to: '/admin/rh', label: 'Início', icon: LayoutDashboard },
+        { to: '/admin/candidatos', label: 'Candidatos', icon: KanbanSquare },
+        { to: '/admin/colaboradores', label: 'Pessoas', icon: Users },
+      ]
+    : [
+        { to: '/admin', label: 'Início', icon: LayoutDashboard, end: true },
+        { to: '/admin/colaboradores', label: 'Pessoas', icon: Users },
+        { to: '/admin/relatorios-rh', label: 'Relatórios', icon: ClipboardList },
+      ]
+
+  return (
+    <nav
+      aria-label="Acesso rápido"
+      className={`pv-quick-nav fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-[#45516b] bg-[#0e162c] pb-[env(safe-area-inset-bottom)] text-[#e9ddc5] lg:hidden ${hidden ? 'invisible pointer-events-none' : ''}`}
+    >
+      {items.map((item) => {
+        const active = item.end
+          ? pathname === item.to
+          : pathname === item.to || pathname.startsWith(`${item.to}/`)
+        return (
+          <Link
+            key={item.to}
+            to={item.to}
+            aria-current={active ? 'page' : undefined}
+            className="flex flex-col items-center justify-center gap-0.5 font-semibold aria-[current=page]:text-[#ff9b7b]"
+          >
+            <item.icon size={20} />
+            {item.label}
+          </Link>
+        )
+      })}
+      <button
+        type="button"
+        onClick={onMore}
+        className="flex flex-col items-center justify-center gap-0.5 font-semibold"
+      >
+        <Menu size={20} />
+        Mais
+      </button>
+    </nav>
   )
 }
 
