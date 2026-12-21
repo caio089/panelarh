@@ -109,7 +109,13 @@ function WorkedHolidaysBoard({ holidays, loading, activeIds, onRecord, onCompens
       <h2 className="font-display text-xl text-[var(--pv-ink)]">Feriados trabalhados</h2>
       <Button onClick={onRecord}><Plus size={16} /> Registrar feriado trabalhado</Button>
     </div>
-    {loading ? <p className="py-4 text-sm text-[var(--pv-muted)]">Carregando feriados…</p> : holidays.length ? <div className="mt-4 overflow-x-auto">
+    {loading ? <p className="py-4 text-sm text-[var(--pv-muted)]">Carregando feriados…</p> : holidays.length ? <>
+      <div className="mt-4 space-y-2 md:hidden">{holidays.map((holiday) => <article key={`${holiday.collaborator_id}-${holiday.holiday_date}`} className="border border-[var(--pv-line)] bg-white p-4 text-sm text-[var(--pv-ink)]">
+        <div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className="font-bold">{holiday.collaborator_name}</h3><p className="text-xs text-[var(--pv-muted)]">{holiday.unit_name}</p></div><Pill label={holiday.off_date ? holiday.off_date > currentDate ? 'Agendada' : 'Compensado' : 'Pendente'} tone={holiday.off_date ? holiday.off_date > currentDate ? 'blue' : 'green' : 'orange'} /></div>
+        <dl className="mt-3 grid grid-cols-2 gap-2 border-t border-[var(--pv-line)] pt-3 text-xs"><div><dt className="text-[var(--pv-muted)]">Feriado trabalhado</dt><dd className="mt-1 font-bold">{formatDateBR(holiday.holiday_date)}</dd></div><div><dt className="text-[var(--pv-muted)]">Folga compensatória</dt><dd className="mt-1 font-bold">{holiday.off_date ? formatDateBR(holiday.off_date) : 'Pendente'}</dd></div></dl>
+        {!holiday.off_date && activeIds.has(holiday.collaborator_id) ? <Button className="mt-3 min-h-11 w-full justify-center" variant="ghost" onClick={() => onCompensate(holiday)}>Lançar compensação</Button> : null}
+      </article>)}</div>
+      <div className="mt-4 hidden overflow-x-auto md:block">
       <table className="w-full min-w-[620px] text-left text-sm">
         <thead><tr className="border-b border-[var(--pv-line)] text-xs text-[var(--pv-muted)]">
           <th scope="col" className="py-2">Colaborador</th><th scope="col">Unidade</th><th scope="col">Feriado trabalhado</th><th scope="col">Folga compensatória</th><th scope="col">Situação</th><th scope="col"><span className="sr-only">Ações</span></th>
@@ -123,7 +129,7 @@ function WorkedHolidaysBoard({ holidays, loading, activeIds, onRecord, onCompens
           <td>{!holiday.off_date && activeIds.has(holiday.collaborator_id) ? <Button variant="ghost" onClick={() => onCompensate(holiday)}>Lançar compensação</Button> : null}</td>
         </tr>)}</tbody>
       </table>
-    </div> : <p className="py-4 text-sm text-[var(--pv-muted)]">Nenhum feriado trabalhado registrado.</p>}
+    </div></> : <p className="py-4 text-sm text-[var(--pv-muted)]">Nenhum feriado trabalhado registrado.</p>}
   </section>
 }
 

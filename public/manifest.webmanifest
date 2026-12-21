@@ -1,0 +1,13 @@
+{
+  "name": "Panela Velha · Gestão de Pessoas",
+  "short_name": "Panela RH",
+  "description": "Gestão de pessoas e operação do Panela Velha",
+  "start_url": "/admin",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F7F2E8",
+  "theme_color": "#1B2A57",
+  "icons": [
+    { "src": "/app-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

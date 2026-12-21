@@ -230,7 +230,7 @@ export function Modal({
         aria-modal="true"
         aria-label={title}
         className={cn(
-          'animate-fade-up max-h-[92vh] w-full overflow-y-auto rounded-t-2xl bg-[var(--pv-surface)] shadow-2xl sm:rounded-2xl',
+          'animate-fade-up max-h-[calc(100dvh-env(safe-area-inset-top))] w-full overflow-y-auto overscroll-contain rounded-t-2xl bg-[var(--pv-surface)] pb-[env(safe-area-inset-bottom)] shadow-2xl sm:max-h-[92vh] sm:rounded-2xl sm:pb-0',
           wide ? 'max-w-xl' : 'max-w-md',
         )}
         onClick={(e) => e.stopPropagation()}
@@ -240,7 +240,7 @@ export function Modal({
           <button
             type="button"
             aria-label="Fechar"
-            className="rounded-lg p-2 text-[var(--pv-muted)] transition hover:bg-[#F1EDE0] hover:text-[var(--pv-navy)]"
+            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-[var(--pv-muted)] transition hover:bg-[#F1EDE0] hover:text-[var(--pv-navy)]"
             onClick={onClose}
           >
             <X size={18} />

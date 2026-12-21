@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import { Outlet, Navigate, Link, useLocation } from 'react-router-dom'
 import {
   LayoutDashboard,
@@ -16,6 +17,8 @@ import {
   FileClock,
   CalendarDays,
   ClipboardList,
+  Menu,
+  X,
   type LucideIcon,
 } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
@@ -23,6 +26,7 @@ import { isRhArea } from '@/lib/access'
 import { useData } from '@/contexts/DataContext'
 import { BrandMark, LoadingScreen } from '@/components/Layout'
 import { Button } from '@/components/ui'
+import { StaffNotifications } from '@/components/StaffNotifications'
 import { cn } from '@/lib/utils'
 
 interface NavItem {
@@ -99,6 +103,27 @@ export function AdminShell() {
   const { loading, isStaff, isAdmin, isRh, signOut } = useAuth()
   const { store, candidatosError } = useData()
   const { pathname } = useLocation()
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuButton = useRef<HTMLButtonElement>(null)
+  const drawer = useRef<HTMLElement>(null)
+  useEffect(() => { setMenuOpen(false) }, [pathname])
+  useEffect(() => {
+    if (!menuOpen) return
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    drawer.current?.querySelector<HTMLButtonElement>('[aria-label="Fechar menu"]')?.focus()
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { setMenuOpen(false); menuButton.current?.focus(); return }
+      if (event.key !== 'Tab' || !drawer.current || window.innerWidth >= 1024) return
+      const focusable = Array.from(drawer.current.querySelectorAll<HTMLElement>('a, button:not([disabled])'))
+      const first = focusable[0]
+      const last = focusable.at(-1)
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus() }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus() }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => { document.body.style.overflow = previousOverflow; window.removeEventListener('keydown', onKey) }
+  }, [menuOpen])
 
   if (loading) return <LoadingScreen text="Abrindo painel…" />
   if (!isStaff) return <Navigate to="/admin/login" replace />
@@ -117,11 +142,13 @@ export function AdminShell() {
     : { title: 'Matheus & Andressa', detail: 'Sócios · acesso total' }
 
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[256px_1fr]">
-      <aside className="border-b border-white/10 bg-[#0A1228]/95 lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:border-b-0 lg:border-r lg:border-white/10">
-        <div className="px-5 py-5">
-          <BrandMark />
-          <div className="mt-4 flex items-center gap-2.5 rounded-xl border border-[rgba(239,227,196,0.2)] bg-[rgba(239,227,196,0.08)] px-3 py-2.5">
+    <div className="pv-admin-shell min-h-screen lg:grid lg:grid-cols-[264px_minmax(0,1fr)]">
+      {menuOpen ? <button type="button" aria-label="Fechar menu" onClick={() => setMenuOpen(false)} className="fixed inset-0 z-40 bg-[#080f21]/75 lg:hidden" /> : null}
+      <aside ref={drawer} id="admin-menu" aria-label="Menu principal" onClick={(event) => { if ((event.target as HTMLElement).closest('a')) setMenuOpen(false) }} className={`pv-admin-nav fixed inset-y-0 left-0 z-50 flex w-[min(84vw,310px)] flex-col border-r border-[#34405e] shadow-2xl transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:w-auto lg:translate-x-0 lg:shadow-none ${menuOpen ? 'visible translate-x-0' : 'invisible -translate-x-full lg:visible'}`}>
+        <div className="border-b pv-nav-rule px-5 py-5">
+          <div className="flex items-start justify-between gap-2"><BrandMark /><button type="button" aria-label="Fechar menu" onClick={() => { setMenuOpen(false); menuButton.current?.focus() }} className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-white lg:hidden"><X size={20} /></button></div>
+          <p className="pv-nav-kicker mt-4 text-[10px] font-bold uppercase tracking-[.22em]">Gente & operação</p>
+          <div className="mt-3 flex items-center gap-2.5 border-l-2 border-[var(--pv-terracotta)] bg-white/5 px-3 py-2.5">
             <div className="flex -space-x-2">
               {isRh ? (
                 <OwnerInitial letter="R" color="#E15B3F" />
@@ -139,10 +166,10 @@ export function AdminShell() {
           </div>
         </div>
 
-        <nav className="pv-scroll flex gap-1 overflow-x-auto px-3 pb-4 lg:flex-1 lg:flex-col lg:gap-0 lg:overflow-y-auto lg:overflow-x-visible">
+        <nav aria-label="Navegação administrativa" className="pv-scroll flex-1 overflow-y-auto px-3 py-5">
           {groups.map((group) => (
-            <div key={group.title} className="contents lg:mb-4 lg:block">
-              <p className="hidden px-3 pb-1.5 text-[10px] font-bold uppercase tracking-[1.6px] text-[var(--pv-cream)]/40 lg:block">
+            <div key={group.title} className="mb-5">
+              <p className="pv-nav-kicker px-3 pb-1.5 text-[10px] font-bold uppercase tracking-[1.6px]">
                 {group.title}
               </p>
               {group.items.map((item) => (
@@ -152,7 +179,7 @@ export function AdminShell() {
           ))}
         </nav>
 
-        <div className="hidden space-y-2 px-3 pb-6 pt-2 lg:block">
+        <div className="space-y-2 border-t pv-nav-rule px-3 pb-5 pt-4">
           <Link to="/">
             <Button variant="outline" size="sm" className="w-full justify-start">
               <ExternalLink size={14} /> Site de vagas
@@ -164,27 +191,28 @@ export function AdminShell() {
         </div>
       </aside>
 
-      <div className="min-w-0">
+      <div className="pv-admin-main min-w-0 pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-0">
+        {!menuOpen ? <div className="fixed right-4 top-2 z-40 lg:sticky lg:right-auto lg:top-0 lg:flex lg:h-14 lg:justify-end lg:border-b lg:border-white/10 lg:bg-[#172344] lg:px-8 lg:py-1.5"><StaffNotifications /></div> : null}
         {candidatosError ? (
           <p className="border-b border-[#E15B3F]/40 bg-[#3A1420] px-5 py-3 text-sm text-[#F7F4EC]">
             {candidatosError}
           </p>
         ) : null}
-        <div className="flex items-center justify-between gap-2 border-b border-white/10 px-4 py-3 lg:hidden">
-          <p className="truncate text-xs font-semibold text-[var(--pv-cream)]/70">{who.title}</p>
-          <div className="flex gap-2">
-            <Link to="/">
-              <Button variant="outline" size="sm" aria-label="Site de vagas">
-                <ExternalLink size={14} />
-              </Button>
-            </Link>
-            <Button variant="outline" size="sm" onClick={() => void signOut()} aria-label="Sair">
-              <LogOut size={14} />
-            </Button>
-          </div>
+        <div className="sticky top-0 z-30 flex min-h-16 items-center justify-between gap-2 border-b border-white/10 bg-[#172344]/95 px-4 py-2 backdrop-blur lg:hidden">
+          <button ref={menuButton} type="button" aria-label="Abrir menu" aria-controls="admin-menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)} className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-[var(--pv-cream)]"><Menu size={24} /></button>
+          <p className="min-w-0 truncate font-display text-lg text-[var(--pv-cream)]">Panela Velha</p>
+          <div className="min-h-11 min-w-11" aria-hidden="true" />
         </div>
         <Outlet />
       </div>
+      <nav aria-label="Acesso rápido" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-[#45516b] bg-[#111d3b] pb-[env(safe-area-inset-bottom)] text-[#e9ddc5] lg:hidden">
+        {[
+          { to: isRh ? '/admin/rh' : '/admin', label: 'Início', icon: LayoutDashboard },
+          { to: '/admin/colaboradores', label: 'Pessoas', icon: Users },
+          { to: '/admin/relatorios-rh', label: 'Relatórios', icon: ClipboardList },
+        ].map((item) => <Link key={item.to} to={item.to} aria-current={pathname === item.to ? 'page' : undefined} className="flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] aria-[current=page]:text-[#ff9b7b]"><item.icon size={20} />{item.label}</Link>)}
+        <button type="button" onClick={() => setMenuOpen(true)} className="flex min-h-16 flex-col items-center justify-center gap-1 text-[11px]"><Menu size={20} /> Mais</button>
+      </nav>
     </div>
   )
 }
@@ -205,10 +233,10 @@ function SideLink({ item }: { item: NavItem }) {
       to={item.to}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-semibold whitespace-nowrap transition lg:mb-0.5',
+        'pv-nav-link flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-semibold transition mb-0.5',
         active
-          ? 'bg-[var(--pv-terracotta)] text-white shadow-[0_8px_18px_rgba(225,91,63,0.28)]'
-          : 'text-[#EFE3C4] hover:bg-white/10 hover:text-white',
+          ? 'bg-[var(--pv-terracotta)] text-white'
+          : '',
       )}
     >
       <Icon size={16} />

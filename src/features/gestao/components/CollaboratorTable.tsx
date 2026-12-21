@@ -48,7 +48,8 @@ export function CollaboratorTable({
 
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2">
+        <div className="pv-scroll -mx-1 flex gap-2 overflow-x-auto px-1 pb-1 sm:contents">
         <FilterChip active={typeFilter === 'todos'} onClick={() => setTypeFilter('todos')} label="Todos" count={stats.length} />
         {OCCURRENCE_TYPES.map((t) => (
           <FilterChip
@@ -60,18 +61,20 @@ export function CollaboratorTable({
             color={OCCURRENCE_META[t].color}
           />
         ))}
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          <label className="relative">
+        </div>
+        <div className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
+          <label className="relative min-w-0 flex-1 sm:flex-none">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#A9A493]" />
             <input
+              aria-label="Buscar colaborador ou cargo"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Buscar colaborador ou cargo"
               maxLength={60}
-              className="w-56 rounded-xl border border-[var(--pv-line-strong)] bg-white py-2 pl-8 pr-3 text-xs text-[var(--pv-ink)] outline-none focus:border-[var(--pv-terracotta)]"
+              className="min-h-11 w-full rounded-xl border border-[var(--pv-line-strong)] bg-white py-2 pl-8 pr-3 text-sm text-[var(--pv-ink)] outline-none focus:border-[var(--pv-terracotta)] sm:w-56"
             />
           </label>
-          <label className="flex items-center gap-1.5 rounded-xl border border-[var(--pv-line-strong)] bg-white px-2.5 py-1.5 text-xs font-semibold text-[var(--pv-muted)]">
+          <label className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-[var(--pv-line-strong)] bg-white px-2.5 py-1.5 text-xs font-semibold text-[var(--pv-muted)]">
             <ArrowDownUp size={13} />
             <select
               value={sortKey}
@@ -89,7 +92,15 @@ export function CollaboratorTable({
         </div>
       </div>
 
-      <div className="pv-scroll overflow-x-auto rounded-xl border border-[var(--pv-line)] bg-white">
+      <div className="grid gap-2 sm:hidden">
+        {rows.map((s) => <button type="button" key={s.colaborador.id} onClick={() => onSelect(s)} className="w-full rounded-xl border border-[var(--pv-line)] bg-white p-4 text-left shadow-sm transition active:scale-[.99]">
+          <span className="flex min-w-0 items-center gap-3"><Avatar name={s.colaborador.nome} size={40} /><span className="min-w-0 flex-1"><strong className="block truncate text-sm text-[var(--pv-ink)]">{s.colaborador.nome}</strong><span className="block truncate text-xs text-[var(--pv-muted)]">{s.colaborador.cargo}</span></span><RiskBadge level={s.riskLevel} /></span>
+          <span className="mt-3 grid grid-cols-4 gap-1 border-t border-[var(--pv-line)] pt-3">{OCCURRENCE_TYPES.map((t) => <span key={t} className="text-center"><span className="block text-[10px] font-semibold text-[var(--pv-muted)]">{OCCURRENCE_META[t].short}</span><CountCell value={s.occurrences[t]} color={OCCURRENCE_META[t].color} bg={OCCURRENCE_META[t].bg} /></span>)}</span>
+          <span className="mt-2 block text-right text-xs font-bold text-[var(--pv-terracotta)]">Abrir ficha →</span>
+        </button>)}
+        {!rows.length ? <p className="rounded-xl bg-white p-5 text-center text-sm text-[var(--pv-muted)]">Nenhum colaborador encontrado com esses filtros.</p> : null}
+      </div>
+      <div className="pv-scroll hidden overflow-x-auto rounded-xl border border-[var(--pv-line)] bg-white sm:block">
         <table className="pv-table w-full min-w-[780px] text-left text-sm">
           <thead className="bg-[#F6F2E7] text-[10.5px] font-bold uppercase tracking-[0.6px] text-[var(--pv-muted)]">
             <tr>
@@ -181,7 +192,7 @@ function FilterChip({
       type="button"
       onClick={onClick}
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition',
+        'inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition',
         active
           ? 'border-[var(--pv-navy)] bg-[var(--pv-navy)] text-white'
           : 'border-[var(--pv-line-strong)] bg-white text-[var(--pv-muted)] hover:border-[var(--pv-navy)]/40',

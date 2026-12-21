@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, CheckCircle2, ClipboardList, Plus, Users } from 'lucide-react'
+import { ArrowRight, CalendarDays, CheckCircle2, ClipboardList, FileClock, Plus, Users } from 'lucide-react'
 import { useData } from '@/contexts/DataContext'
 import { countByStatus } from '@/lib/data'
 import { STATUS_META, type Candidato } from '@/types'
@@ -70,7 +70,7 @@ export function AdminDashboardPage() {
   return (
     <div className="mx-auto max-w-6xl px-5 py-6 sm:px-8 sm:py-8">
       <PageHeader
-        eyebrow="RH"
+        eyebrow="Panela Velha / RH"
         title="O que você precisa fazer?"
         description="Comece pela próxima ação. As outras funções ficam no menu ao lado."
       />
@@ -87,11 +87,21 @@ export function AdminDashboardPage() {
         </div>
         <Link
           to={nextAction.to}
-          className="mt-4 inline-flex shrink-0 items-center gap-2 rounded-xl bg-[var(--pv-terracotta)] px-4 py-2.5 text-sm font-bold text-white shadow-[0_8px_20px_rgba(225,91,63,0.28)] transition hover:bg-[var(--pv-terracotta-deep)] sm:mt-0"
+          className="mt-4 inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-[var(--pv-terracotta)] px-4 py-2.5 text-sm font-bold text-white shadow-[0_8px_20px_rgba(225,91,63,0.28)] transition hover:bg-[var(--pv-terracotta-deep)] sm:mt-0 sm:w-auto"
         >
           {nextAction.label} <ArrowRight size={16} />
         </Link>
       </section>
+
+      <nav aria-label="Rotinas do RH" className="mt-4 grid gap-2 sm:grid-cols-3">
+        {[
+          { to: '/admin/colaboradores', label: 'Colaboradores', detail: 'Fichas e documentos', icon: Users },
+          { to: '/admin/ponto', label: 'Ponto e horas', detail: 'Jornada e atrasos', icon: FileClock },
+          { to: '/admin/folgas', label: 'Folgas', detail: 'Lançamentos e compensações', icon: CalendarDays },
+        ].map(({ to, label, detail, icon: Icon }) => <Link key={to} to={to} className="group flex min-h-16 items-center gap-3 border border-white/15 bg-white/5 px-4 py-3 text-white transition hover:border-[var(--pv-terracotta)] hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white">
+          <Icon className="shrink-0 text-[#F7A483]" size={21} /><span className="min-w-0 flex-1"><strong className="block text-sm">{label}</strong><small className="block text-xs text-white/65">{detail}</small></span><ArrowRight className="shrink-0 transition group-hover:translate-x-1" size={16} />
+        </Link>)}
+      </nav>
 
       <section className="mt-8">
         <div className="flex flex-wrap items-end justify-between gap-3">
@@ -117,7 +127,7 @@ export function AdminDashboardPage() {
                   key={candidato.id}
                   type="button"
                   onClick={() => openCandidate(candidato)}
-                  className={`flex w-full items-center justify-between gap-3 px-5 py-4 text-left transition hover:bg-[#F7F4EC] focus-visible:outline-2 focus-visible:outline-[var(--pv-terracotta)] ${index > 0 ? 'border-t border-[var(--pv-line)]' : ''}`}
+                  className={`flex w-full flex-wrap items-center justify-between gap-3 px-4 py-4 text-left transition hover:bg-[#F7F4EC] focus-visible:outline-2 focus-visible:outline-[var(--pv-terracotta)] sm:px-5 ${index > 0 ? 'border-t border-[var(--pv-line)]' : ''}`}
                 >
                   <div className="min-w-0">
                     <p className="font-bold text-[var(--pv-ink)]">{candidato.nome}</p>

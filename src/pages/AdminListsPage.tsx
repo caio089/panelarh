@@ -205,39 +205,34 @@ export function AdminVagasListPage() {
             const cands = store.candidatos.filter((c) => c.vaga_id === vaga.id)
             const counts = countByStatus(cands)
             return (
-              <button
+              <article
                 key={vaga.id}
-                type="button"
-                onClick={() => setDetail(vaga)}
-                className="rounded-2xl bg-[var(--pv-surface)] p-5 text-left shadow-lg transition hover:-translate-y-0.5 hover:shadow-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--pv-terracotta)]"
+                className="rounded-2xl bg-[var(--pv-surface)] p-5 text-left shadow-lg transition hover:-translate-y-0.5 hover:shadow-xl"
               >
                 <div className="flex items-start justify-between gap-2">
                   <p className="text-[11px] font-bold uppercase tracking-[1px] text-[var(--pv-terracotta)]">
                     {unit?.name}
                   </p>
                   <div className="flex gap-1">
-                    <span
-                      role="button"
-                      tabIndex={0}
-                      aria-label="Editar vaga"
-                      className="rounded-lg bg-[#F1EDE0] p-1.5 text-[var(--pv-navy)] hover:bg-[#E7E2D3]"
+                    <button
+                      type="button"
+                      aria-label={`Editar vaga ${vaga.titulo}`}
+                      className="flex min-h-11 min-w-11 items-center justify-center rounded-lg bg-[#F1EDE0] text-[var(--pv-navy)] hover:bg-[#E7E2D3] focus-visible:outline-2"
                       onClick={(e) => openEdit(vaga, e)}
-                      onKeyDown={(e) => e.key === 'Enter' && openEdit(vaga)}
                     >
-                      <Pencil size={14} />
-                    </span>
-                    <span
-                      role="button"
-                      tabIndex={0}
-                      aria-label="Excluir vaga"
-                      className="rounded-lg bg-[#FBEAEA] p-1.5 text-[#B23B3B] hover:bg-[#f5d5d5]"
+                      <Pencil size={17} />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Excluir vaga ${vaga.titulo}`}
+                      className="flex min-h-11 min-w-11 items-center justify-center rounded-lg bg-[#FBEAEA] text-[#B23B3B] hover:bg-[#f5d5d5] focus-visible:outline-2"
                       onClick={(e) => removeVaga(vaga, e)}
-                      onKeyDown={(e) => e.key === 'Enter' && removeVaga(vaga)}
                     >
-                      <Trash2 size={14} />
-                    </span>
+                      <Trash2 size={17} />
+                    </button>
                   </div>
                 </div>
+                <button type="button" onClick={() => setDetail(vaga)} aria-label={`Ver detalhes da vaga ${vaga.titulo}`} className="block w-full text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--pv-terracotta)]">
                 <h2 className="mt-1 font-display text-xl leading-snug text-[var(--pv-ink)]">{vaga.titulo}</h2>
                 <p className="mt-2 line-clamp-2 text-sm text-[var(--pv-muted)]">{vaga.descricao}</p>
                 <div className="mt-4 flex flex-wrap gap-1.5">
@@ -252,7 +247,9 @@ export function AdminVagasListPage() {
                   ) : null}
                   {!vaga.ativa ? <StatusPill label="Inativa" color="#6B664F" bg="#F1EDE0" /> : null}
                 </div>
-              </button>
+                <span className="mt-4 block text-xs font-bold text-[var(--pv-terracotta)]">Ver detalhes →</span>
+                </button>
+              </article>
             )
           })}
         </div>
@@ -594,6 +591,16 @@ export function AdminCandidatesPage() {
     })
   }
 
+  function removeCandidate(c: (typeof candidatos)[number]) {
+    if (!confirm(`Excluir ${c.nome}? A candidatura e o currículo saem do painel.`)) return
+    void deleteCandidato(c.id)
+      .then(() => {
+        setListError('')
+        if (detail?.candidato.id === c.id) setDetail(null)
+      })
+      .catch((err: unknown) => setListError(err instanceof Error ? err.message : 'Não foi possível excluir o candidato.'))
+  }
+
   return (
     <div className="px-5 py-6 sm:px-8">
       <PageHeader
@@ -678,7 +685,23 @@ export function AdminCandidatesPage() {
       </div>
 
       <div className="mt-6 overflow-hidden rounded-2xl bg-[var(--pv-surface)] shadow-xl">
-        <div className="overflow-x-auto">
+        <div className="divide-y divide-[var(--pv-line)] md:hidden" aria-label="Candidaturas filtradas">
+          {candidatos.map((c) => {
+            const vaga = store.vagas.find((v) => v.id === c.vaga_id)
+            const unit = store.units.find((u) => u.id === vaga?.unit_id)
+            return <article key={c.id} className="p-4 text-[var(--pv-ink)]">
+              <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><h2 className="font-display text-lg">{c.nome}</h2><p className="mt-1 text-xs text-[var(--pv-muted)]">{vaga?.titulo || 'Vaga não encontrada'} · {unit?.name || 'Unidade não informada'}</p></div><StatusPill label={STATUS_META[c.status].label} color={STATUS_META[c.status].color} bg={STATUS_META[c.status].bg} /></div>
+              <p className="mt-2 text-xs text-[var(--pv-muted)]">Candidatura de {formatDateBR(c.criado_em)}{canManageInterviews && interviewsReady ? ` · ${interviews[c.id]?.interviewed ? 'Entrevistado' : 'Ainda sem entrevista'}` : ''}</p>
+              <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[var(--pv-line)] pt-3">
+                <button type="button" onClick={() => openCandidate(c)} className="min-h-11 flex-1 rounded-lg bg-[var(--pv-terracotta)] px-3 text-sm font-bold text-white">Abrir candidatura</button>
+                <Link to={`/admin/vagas/${c.vaga_id}`} className="inline-flex min-h-11 items-center rounded-lg border border-[var(--pv-line)] px-3 text-xs font-bold text-[var(--pv-navy)]">Pipeline</Link>
+                <button type="button" onClick={() => removeCandidate(c)} aria-label={`Excluir candidatura de ${c.nome}`} className="inline-flex min-h-11 items-center rounded-lg px-3 text-xs font-bold text-[var(--pv-danger)]">Excluir</button>
+              </div>
+            </article>
+          })}
+          {!candidatos.length ? <p className="p-6 text-center text-sm text-[var(--pv-muted)]">Nenhuma candidatura com esses filtros.</p> : null}
+        </div>
+        <div className="hidden overflow-x-auto md:block">
           <table className="pv-table w-full min-w-[720px] text-left text-sm">
             <thead className="bg-white">
               <tr className="border-b border-[var(--pv-line)] text-[11px] uppercase tracking-wide text-[var(--pv-muted)]">
@@ -729,15 +752,7 @@ export function AdminCandidatesPage() {
                           className="font-semibold text-[#B23B3B] hover:underline"
                           onClick={(e) => {
                             e.stopPropagation()
-                            if (!confirm(`Excluir ${c.nome}? A candidatura e o currículo saem do painel.`)) return
-                            void deleteCandidato(c.id)
-                              .then(() => {
-                                setListError('')
-                                if (detail?.candidato.id === c.id) setDetail(null)
-                              })
-                              .catch((err: unknown) => {
-                                setListError(err instanceof Error ? err.message : 'Não foi possível excluir o candidato.')
-                              })
+                            removeCandidate(c)
                           }}
                         >
                           Excluir

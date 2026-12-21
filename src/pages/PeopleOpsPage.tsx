@@ -35,10 +35,19 @@ export function PeopleOpsPage() {
   const requestedArea = searchParams.get('area') as Area | null
   const area = AREAS.some((item) => item.id === requestedArea) ? requestedArea! : 'visao'
   const [overview, setOverview] = useState<PeopleOpsOverview | null>(null)
+  const [loadingOverview, setLoadingOverview] = useState(true)
+  const [overviewError, setOverviewError] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
-    void loadPeopleOpsOverview().then(setOverview)
-  }, [])
+    let active = true
+    void loadPeopleOpsOverview().then((result) => {
+      if (!active) return
+      setOverview(result)
+      setOverviewError(!result)
+    }).catch(() => { if (active) setOverviewError(true) }).finally(() => { if (active) setLoadingOverview(false) })
+    return () => { active = false }
+  }, [reloadKey])
 
   function selectArea(next: Area) {
     setSearchParams(next === 'visao' ? {} : { area: next })
@@ -47,7 +56,7 @@ export function PeopleOpsPage() {
   return (
     <div className="px-5 py-6 sm:px-8 sm:py-8">
       <PageHeader
-        eyebrow="Pessoas"
+        eyebrow="Panela Velha / Pessoas"
         title="Central de RH e DP"
         description="Um só lugar para cuidar das pessoas da rede, com rotinas separadas de RH e Departamento Pessoal."
       />
@@ -58,8 +67,9 @@ export function PeopleOpsPage() {
             key={item.id}
             type="button"
             onClick={() => selectArea(item.id)}
+            aria-current={area === item.id ? 'page' : undefined}
             className={cn(
-              '-mb-px whitespace-nowrap border-b-2 px-4 py-3 text-sm font-bold transition',
+              '-mb-px min-h-11 whitespace-nowrap border-b-2 px-4 py-3 text-sm font-bold transition',
               area === item.id
                 ? 'border-[var(--pv-terracotta)] text-white'
                 : 'border-transparent text-[var(--pv-cream)]/60 hover:text-white',
@@ -70,25 +80,25 @@ export function PeopleOpsPage() {
         ))}
       </nav>
 
-      {area === 'visao' ? <Overview overview={overview} /> : null}
+      {area === 'visao' ? <Overview overview={overview} loading={loadingOverview} error={overviewError} onRetry={() => { setOverview(null); setLoadingOverview(true); setOverviewError(false); setReloadKey((value) => value + 1) }} /> : null}
       {area === 'rh' ? <RhArea /> : null}
       {area === 'dp' ? <DpArea /> : null}
     </div>
   )
 }
 
-function Overview({ overview }: { overview: PeopleOpsOverview | null }) {
+function Overview({ overview, loading, error, onRetry }: { overview: PeopleOpsOverview | null; loading: boolean; error: boolean; onRetry: () => void }) {
   return (
     <div className="mt-6 space-y-6">
-      <section className="relative overflow-hidden rounded-[26px] border border-[#FFB39F]/50 bg-gradient-to-br from-[#F06B4E] via-[var(--pv-terracotta)] to-[#B83E2C] p-5 shadow-[0_18px_38px_rgba(225,91,63,0.28)] sm:p-6">
-        <div className="pointer-events-none absolute -right-12 -top-16 h-52 w-52 rounded-full bg-[#FFD8BA]/30 blur-2xl" />
+      <section className="relative overflow-hidden border-t-[3px] border-[var(--pv-terracotta)] bg-[#111D3B] p-5 sm:p-6">
+        <span aria-hidden="true" className="pointer-events-none absolute -right-3 -top-14 font-display text-[140px] leading-none text-white/[.04]">PV</span>
         <div className="relative flex flex-wrap items-center justify-between gap-4">
           <div><p className="text-[11px] font-extrabold uppercase tracking-[1.5px] text-white/75">Mesa de trabalho</p><h2 className="mt-1 font-display text-2xl text-white">Tudo que o RH precisa, sem misturar com candidatos.</h2><p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/85">Candidatos ficam em Recrutamento. Colaboradores têm cadastro operacional, por unidade, em uma área própria.</p></div>
-          <span className="rounded-xl bg-white/15 px-3 py-2 text-xs font-bold text-white ring-1 ring-white/25">RH + DP</span>
+          <span className="border border-white/25 px-3 py-2 text-xs font-bold text-white">RH + DP</span>
         </div>
       </section>
 
-      {overview ? (
+      {loading ? <p role="status" className="border border-white/15 bg-white/5 px-4 py-4 text-sm text-[var(--pv-cream)]">Carregando indicadores do RH…</p> : overview ? (
         <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <Metric icon={<GraduationCap size={18} />} label="Treinamentos pendentes" value={overview.treinamentos_pendentes} hint="Dados reais do RH" />
           <Metric icon={<FileText size={18} />} label="Documentos pendentes" value={overview.documentos_pendentes} hint="Dados reais do DP" />
@@ -96,7 +106,7 @@ function Overview({ overview }: { overview: PeopleOpsOverview | null }) {
           <Metric icon={<FileClock size={18} />} label="SID em acompanhamento" value={overview.sid_abertos} hint="Histórico funcional" />
         </section>
       ) : (
-        <p className="rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-[var(--pv-cream)]/75">Entre novamente na conta de RH para carregar os indicadores protegidos de DP.</p>
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 border border-white/15 bg-white/5 px-4 py-3 text-sm text-[var(--pv-cream)]"><span>{error ? 'Não foi possível carregar os indicadores. Confira sua sessão de RH.' : 'Indicadores indisponíveis nesta conta.'}</span><button type="button" onClick={onRetry} className="min-h-11 font-bold text-[#F7A483] underline">Tentar novamente</button></div>
       )}
 
       <MonthlyRhOccurrences summary />

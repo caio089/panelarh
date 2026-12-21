@@ -161,7 +161,21 @@ export function TimeReportsPage() {
         </div>
       </div>
       {unmatched.length > 0 && <p className="mt-4 rounded-xl bg-amber-100 p-3 text-xs text-amber-900">{unmatched.length} nome(s) do espelho sem vínculo: {unmatched.map((person) => person.sourceName).join(', ')}. Reimporte o período para corrigir.</p>}
-      <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[720px] text-left text-sm"><thead><tr className="border-b border-[var(--pv-line)] text-xs text-[var(--pv-muted)]"><th className="py-2">Colaborador</th><th>Entrada prevista</th><th>Chegou às</th><th>Saiu às</th><th>Atrasou?</th><th>Dia de folga</th><th>Banco de horas</th></tr></thead><tbody>
+      {rows.length ? <div className="mt-4 space-y-3 md:hidden" aria-label="Jornada por colaborador">{rows.map(({ collaborator, day, isDayOff, bank }) => {
+        const delay = day ? lateness(day, tolerance) : null
+        return <article key={collaborator.id} className="border border-[var(--pv-line)] bg-white p-4 text-sm text-[var(--pv-ink)]">
+          <h3 className="font-display text-lg">{collaborator.full_name}</h3><p className="text-xs text-[var(--pv-muted)]">{collaborator.job_title}</p>
+          <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 border-t border-[var(--pv-line)] pt-3">
+            <div><dt className="text-xs text-[var(--pv-muted)]">Entrada prevista</dt><dd className="font-bold">{day?.expectedEntry ?? '—'}</dd></div>
+            <div><dt className="text-xs text-[var(--pv-muted)]">Chegou às</dt><dd className="font-bold">{day?.entry ?? '—'}</dd></div>
+            <div><dt className="text-xs text-[var(--pv-muted)]">Saiu às</dt><dd className="font-bold">{(day && recordedExit(day)) ?? '—'}</dd></div>
+            <div><dt className="text-xs text-[var(--pv-muted)]">Atraso</dt><dd className={delay && delay > 0 ? 'font-bold text-[var(--pv-terracotta)]' : 'font-bold text-[var(--pv-success)]'}>{delay === null ? '—' : delay > 0 ? `${delay} min` : 'No horário'}</dd></div>
+            <div><dt className="text-xs text-[var(--pv-muted)]">Folga</dt><dd className="font-bold">{isDayOff ? brDate(selectedDate) : '—'}</dd></div>
+            <div><dt className="text-xs text-[var(--pv-muted)]">Banco de horas</dt><dd className="font-bold">{formatMinutes(bank?.balance ?? null, true)}</dd></div>
+          </dl>
+        </article>
+      })}</div> : null}
+      <div className="mt-4 hidden overflow-x-auto md:block"><table className="w-full min-w-[720px] text-left text-sm"><thead><tr className="border-b border-[var(--pv-line)] text-xs text-[var(--pv-muted)]"><th className="py-2">Colaborador</th><th>Entrada prevista</th><th>Chegou às</th><th>Saiu às</th><th>Atrasou?</th><th>Dia de folga</th><th>Banco de horas</th></tr></thead><tbody>
         {rows.map(({ collaborator, day, isDayOff, bank }) => {
           const delay = day ? lateness(day, tolerance) : null
           return <tr key={collaborator.id} className="border-b border-[var(--pv-line)] text-[var(--pv-ink)]">
