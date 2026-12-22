@@ -14,11 +14,11 @@ function usable(value: unknown, blocked: string[]) {
   return trimmed
 }
 
-function supabaseUrl() {
+export function supabaseUrl() {
   return usable(import.meta.env.VITE_SUPABASE_URL, ['seu-projeto']) || PROJECT_URL
 }
 
-function supabaseKey() {
+export function supabaseKey() {
   return (
     usable(import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY, ['sua-anon', 'your-anon']) ||
     usable(import.meta.env.VITE_SUPABASE_ANON_KEY, ['sua-anon', 'your-anon']) ||

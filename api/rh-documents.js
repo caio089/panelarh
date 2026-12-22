@@ -40,6 +40,9 @@ function clients() {
   }
 }
 
+const DOCUMENT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+const HOUSE_VIEW_SECONDS = 180
+
 function rpcError(error) {
   const message = error?.message || 'Não foi possível concluir a operação.'
   const statusCode = /sessão|link inválido|expirado/i.test(message) ? 401 : 400
@@ -116,6 +119,26 @@ export default async function handler(req, res) {
         portal: data.portal,
         documents: await signedDocuments(serviceClient, data.documents),
       })
+    }
+
+    if (body.action === 'house-view') {
+      const documentId = String(body.documentId || '')
+      if (!DOCUMENT_ID.test(documentId)) {
+        throw Object.assign(new Error('Documento não encontrado.'), { statusCode: 404 })
+      }
+      const { data: storagePath, error } = await publicClient.rpc('house_document_path', {
+        p_token: String(body.houseToken || ''),
+        p_document_id: documentId,
+      })
+      if (error) throw rpcError(error)
+      if (typeof storagePath !== 'string' || !storagePath) {
+        throw Object.assign(new Error('Documento não encontrado.'), { statusCode: 404 })
+      }
+      const signed = await serviceClient.storage.from(BUCKET).createSignedUrl(storagePath, HOUSE_VIEW_SECONDS)
+      if (signed.error || !signed.data?.signedUrl) {
+        throw Object.assign(new Error('Não foi possível abrir o documento.'), { statusCode: 503 })
+      }
+      return res.status(200).json({ viewUrl: signed.data.signedUrl })
     }
 
     return res.status(400).json({ error: 'Ação inválida.' })

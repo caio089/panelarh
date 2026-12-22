@@ -27,6 +27,10 @@ import { CollaboratorPortalPage } from '@/pages/CollaboratorPortalPage'
 import { TimeReportsPage } from '@/pages/TimeReportsPage'
 import { TimeOffPage } from '@/pages/TimeOffPage'
 import { MonthlyRhReportPage } from '@/pages/MonthlyRhReportPage'
+import { FinanceBridgePage } from '@/pages/FinanceBridgePage'
+import { ManagerHomePage } from '@/pages/ManagerHomePage'
+import { CollaboratorHomePage } from '@/pages/CollaboratorHomePage'
+import { MaintenancePage } from '@/pages/MaintenancePage'
 
 function UnknownRoute() {
   const { pathname, search, hash } = useLocation()
@@ -70,7 +74,11 @@ export default function App() {
               <Route path="ponto" element={<TimeReportsPage />} />
               <Route path="folgas" element={<TimeOffPage />} />
               <Route path="relatorios-rh" element={<MonthlyRhReportPage />} />
+              <Route path="financeiro" element={<FinanceBridgePage />} />
               <Route path="gerentes" element={<ManagersPage />} />
+              <Route path="minha-unidade" element={<ManagerHomePage />} />
+              <Route path="manutencoes" element={<MaintenancePage />} />
+              <Route path="eu" element={<CollaboratorHomePage />} />
               <Route path="rh" element={<AdminDashboardPage />} />
               <Route path="pessoas" element={<PeopleOpsPage />} />
               <Route path="colaboradores" element={<CollaboratorsPage />} />

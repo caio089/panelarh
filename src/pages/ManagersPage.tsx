@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react'
 import { Briefcase, ChevronRight, ShieldAlert, Users } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { HouseAccessPanel } from '@/components/HouseAccessPanel'
 import { PageHeader } from '@/components/ui'
+import { useAuth } from '@/contexts/AuthContext'
 import { useData } from '@/contexts/DataContext'
 import { OCCURRENCE_META, OCCURRENCE_TYPES } from '@/features/gestao/constants'
 import { tenureLabel } from '@/features/gestao/dateUtils'
@@ -12,6 +14,7 @@ import { Avatar, DeltaBadge, PeriodSelect } from '@/features/gestao/components/a
 
 /** Visão dos gerentes: desempenho de cada um e da equipe que lideram. */
 export function ManagersPage() {
+  const { isAdmin, isRh } = useAuth()
   const [period, setPeriod] = usePeriodParam()
   const view = useGestao(period)
 
@@ -21,16 +24,24 @@ export function ManagersPage() {
         <PageHeader
           eyebrow="Gestão"
           title="Gerentes"
-          description="Como está cada gerente e a equipe que ele lidera."
-          actions={<PeriodSelect value={period} onChange={setPeriod} />}
+          description="Cadastre o acesso de cada gerente. Ele entra só na própria unidade: equipe, indicadores e manutenções."
+          actions={isAdmin ? <PeriodSelect value={period} onChange={setPeriod} /> : undefined}
         />
       </div>
 
-      <div className="pv-stagger mt-7 grid gap-5 lg:grid-cols-3">
-        {view.units.map((unit) => (
-          <ManagerCard key={unit.unitId} unit={unit} />
-        ))}
-      </div>
+      {isAdmin || isRh ? (
+        <div className="mt-6">
+          <HouseAccessPanel />
+        </div>
+      ) : null}
+
+      {isAdmin ? (
+        <div className="pv-stagger mt-7 grid gap-5 lg:grid-cols-3">
+          {view.units.map((unit) => (
+            <ManagerCard key={unit.unitId} unit={unit} />
+          ))}
+        </div>
+      ) : null}
     </div>
   )
 }

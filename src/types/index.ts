@@ -1,4 +1,4 @@
-export type UserRole = 'candidate' | 'admin' | 'lider' | 'rh'
+export type UserRole = 'candidate' | 'admin' | 'lider' | 'rh' | 'gerente' | 'colaborador'
 
 export type CandidateStatus =
   | 'pendente'

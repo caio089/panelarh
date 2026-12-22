@@ -1,6 +1,7 @@
 import { Link, NavLink } from 'react-router-dom'
 import { LogOut, Briefcase, LayoutDashboard, Inbox } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
+import { staffHome } from '@/lib/access'
 import { Button } from '@/components/ui'
 import { cn } from '@/lib/utils'
 import type { ReactNode } from 'react'
@@ -33,7 +34,7 @@ export function BrandMark({
 }
 
 export function PublicHeader() {
-  const { isStaff, isRh, signOut } = useAuth()
+  const { isStaff, profile, signOut } = useAuth()
 
   return (
     <header className="sticky top-0 z-30 border-b border-white/10 bg-[#0E1730]/78 backdrop-blur-xl">
@@ -59,7 +60,7 @@ export function PublicHeader() {
           {isStaff ? (
             <>
               <NavLink
-                to={isRh ? '/admin/rh' : '/admin'}
+                to={staffHome(profile?.role || 'admin')}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-[rgba(239,227,196,0.3)] px-3 py-2 text-[12.5px] font-semibold text-[var(--pv-cream)] transition hover:bg-white/5"
               >
                 <LayoutDashboard size={14} />

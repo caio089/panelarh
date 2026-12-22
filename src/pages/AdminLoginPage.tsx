@@ -2,9 +2,12 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
 import { BrandMark } from '@/components/Layout'
+import { staffHome } from '@/lib/access'
 import { Alert, Button, Field, Input } from '@/components/ui'
+import { InstallAppBanner } from '@/components/InstallAppBanner'
+
 export function AdminLoginPage() {
-  const { signIn, user, loading, isStaff, isRh } = useAuth()
+  const { signIn, user, loading, isStaff, profile } = useAuth()
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -13,9 +16,9 @@ export function AdminLoginPage() {
 
   useEffect(() => {
     if (loading || !user) return
-    if (!isStaff) return
-    navigate(isRh ? '/admin/rh' : '/admin', { replace: true })
-  }, [loading, user, isStaff, isRh, navigate])
+    if (!isStaff || !profile) return
+    navigate(staffHome(profile.role), { replace: true })
+  }, [loading, user, isStaff, profile, navigate])
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
@@ -45,10 +48,10 @@ export function AdminLoginPage() {
         <div className="rounded-2xl border border-white/10 bg-[var(--pv-surface)] p-7 shadow-[0_30px_80px_rgba(0,0,0,0.45)] sm:p-8">
           <p className="pv-eyebrow text-center">Casa desde 2018</p>
           <h1 className="mt-1 text-center font-display text-[26px] text-[var(--pv-navy)]">
-            Painel do RH
+            Painel da casa
           </h1>
           <p className="mt-2 text-center text-[13px] leading-relaxed text-[var(--pv-muted)]">
-            Área interna para vagas, pipeline e seleção. Candidatos se candidatam pelo site, sem login.
+            RH, gerentes e colaboradores entram aqui. Cada um vê só o que o próprio papel permite.
           </p>
 
           <form className="mt-5 space-y-3.5" onSubmit={(e) => void onSubmit(e)}>
@@ -83,6 +86,7 @@ export function AdminLoginPage() {
             </Link>
           </p>
         </div>
+        <InstallAppBanner />
       </div>
     </div>
   )

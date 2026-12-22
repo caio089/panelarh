@@ -29,6 +29,7 @@ import {
   uploadCollaboratorPdf,
   type CollaboratorDocumentAdminSnapshot,
 } from '@/lib/collaboratorDocuments'
+import { FinanceVouchersCard } from '@/components/FinanceVouchersCard'
 
 type FormMode = 'falta' | 'atestado' | 'advertencia' | 'suspensao' | 'documento'
 
@@ -578,6 +579,8 @@ function PersonPanel({
         {showFile ? 'Ocultar dados da ficha' : 'Ver dados da ficha'}
       </button>
       {showFile ? <Dossier dossier={dossier} /> : null}
+
+      <FinanceVouchersCard collaboratorId={person.id} collaboratorName={person.full_name} />
 
       <DocumentPortalPanel person={person} refreshKey={documentsVersion} />
 

@@ -17,12 +17,14 @@ import {
   FileClock,
   CalendarDays,
   ClipboardList,
+  Wallet,
   Menu,
   X,
+  Wrench,
   type LucideIcon,
 } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
-import { isRhArea } from '@/lib/access'
+import { isColaboradorArea, isGerenteArea, isRhArea, staffHome } from '@/lib/access'
 import { useData } from '@/contexts/DataContext'
 import { BrandMark, LoadingScreen } from '@/components/Layout'
 import { Button } from '@/components/ui'
@@ -59,6 +61,7 @@ const STATIC_GROUPS: NavGroup[] = [
       { to: '/admin/ponto', label: 'Ponto e horas', icon: FileClock },
       { to: '/admin/folgas', label: 'Folgas', icon: CalendarDays },
       { to: '/admin/relatorios-rh', label: 'Relatório mensal', icon: ClipboardList },
+      { to: '/admin/financeiro', label: 'Financeiro e folha', icon: Wallet },
       { to: '/admin/rh', label: 'Painel de vagas', icon: PieChart },
     ],
   },
@@ -93,14 +96,33 @@ const RH_GROUPS: NavGroup[] = [
       { to: '/admin/ponto', label: 'Ponto e horas', icon: FileClock },
       { to: '/admin/folgas', label: 'Folgas', icon: CalendarDays },
       { to: '/admin/relatorios-rh', label: 'Relatório mensal', icon: ClipboardList },
+      { to: '/admin/financeiro', label: 'Financeiro e folha', icon: Wallet },
       { to: '/admin/pessoas', label: 'Central RH e DP', icon: HeartHandshake },
       { to: '/admin/acesso', label: 'Acesso do RH', icon: KeyRound },
+      { to: '/admin/gerentes', label: 'Acessos da casa', icon: UserCog },
     ],
   },
 ]
 
+const GERENTE_GROUPS: NavGroup[] = [
+  {
+    title: 'Sua unidade',
+    items: [
+      { to: '/admin/minha-unidade', label: 'Minha casa', icon: Store },
+      { to: '/admin/manutencoes', label: 'Manutenções', icon: Wrench },
+    ],
+  },
+]
+
+const COLABORADOR_GROUPS: NavGroup[] = [
+  {
+    title: 'Minha área',
+    items: [{ to: '/admin/eu', label: 'Meu resumo', icon: UserCog }],
+  },
+]
+
 export function AdminShell() {
-  const { loading, isStaff, isAdmin, isRh, signOut } = useAuth()
+  const { loading, isStaff, isAdmin, isRh, isGerente, isCollaborator, profile, signOut } = useAuth()
   const { store, candidatosError } = useData()
   const { pathname } = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -128,18 +150,33 @@ export function AdminShell() {
   if (loading) return <LoadingScreen text="Abrindo painel…" />
   if (!isStaff) return <Navigate to="/admin/login" replace />
   if (isRh && !isRhArea(pathname)) return <Navigate to="/admin/rh" replace />
-  if (!isAdmin && !isRh) return <Navigate to="/" replace />
+  if (isGerente && !isGerenteArea(pathname)) return <Navigate to="/admin/minha-unidade" replace />
+  if (isCollaborator && !isColaboradorArea(pathname)) return <Navigate to="/admin/eu" replace />
+  if (!isAdmin && !isRh && !isGerente && !isCollaborator) return <Navigate to="/" replace />
 
   const unitGroup: NavGroup = {
     title: 'Unidades',
     items: store.units.map((u) => ({ to: `/admin/unidade/${u.id}`, label: u.name, icon: Store })),
   }
-  const groups = (isRh ? [RH_GROUPS[0], unitGroup, ...RH_GROUPS.slice(1)] : [STATIC_GROUPS[0], unitGroup, ...STATIC_GROUPS.slice(1)])
+  const groups = (
+    isCollaborator
+      ? COLABORADOR_GROUPS
+      : isGerente
+        ? GERENTE_GROUPS
+        : isRh
+          ? [RH_GROUPS[0], unitGroup, ...RH_GROUPS.slice(1)]
+          : [STATIC_GROUPS[0], unitGroup, ...STATIC_GROUPS.slice(1)]
+  )
     .map((g) => ({ ...g, items: g.items.filter((item) => !item.adminOnly || isAdmin) }))
     .filter((g) => g.items.length > 0)
-  const who = isRh
-    ? { title: 'Equipe de RH', detail: 'Pessoas, unidades e seleção' }
-    : { title: 'Matheus & Andressa', detail: 'Sócios · acesso total' }
+  const who = isCollaborator
+    ? { title: profile?.full_name || 'Colaborador', detail: 'Só o que é seu' }
+    : isGerente
+      ? { title: profile?.full_name || 'Gerente', detail: 'Unidade, equipe e manutenção' }
+      : isRh
+        ? { title: 'Equipe de RH', detail: 'Pessoas, unidades e seleção' }
+        : { title: 'Matheus & Andressa', detail: 'Sócios · acesso total' }
+  const home = staffHome(profile?.role || 'admin')
 
   return (
     <div className="pv-admin-shell min-h-screen lg:grid lg:grid-cols-[264px_minmax(0,1fr)]">
@@ -147,7 +184,7 @@ export function AdminShell() {
       <aside ref={drawer} id="admin-menu" aria-label="Menu principal" onClick={(event) => { if ((event.target as HTMLElement).closest('a')) setMenuOpen(false) }} className={`pv-admin-nav fixed inset-y-0 left-0 z-50 flex w-[min(84vw,310px)] flex-col border-r border-[#34405e] shadow-2xl transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] lg:sticky lg:top-0 lg:h-screen lg:w-auto lg:translate-x-0 lg:shadow-none ${menuOpen ? 'visible translate-x-0' : 'invisible -translate-x-full lg:visible'}`}>
         <div className="border-b pv-nav-rule px-4 py-4">
           <div className="flex items-start justify-between gap-2">
-            <Link to={isRh ? '/admin/rh' : '/admin'} aria-label="Panela Velha" className="pv-brand-plate min-w-0 max-w-[12.5rem] rounded-2xl px-2.5 py-2">
+            <Link to={home} aria-label="Panela Velha" className="pv-brand-plate min-w-0 max-w-[12.5rem] rounded-2xl px-2.5 py-2">
               <BrandMark layout="horizontal" compact />
             </Link>
             <button type="button" aria-label="Fechar menu" onClick={() => { setMenuOpen(false); menuButton.current?.focus() }} className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-white lg:hidden"><X size={20} /></button>
@@ -155,8 +192,8 @@ export function AdminShell() {
           <p className="pv-nav-kicker mt-4 px-1 text-[10px] font-bold uppercase tracking-[.22em]">Gente & operação</p>
           <div className="mt-3 flex items-center gap-2.5 border-l-2 border-[var(--pv-terracotta)] bg-white/5 px-3 py-2.5">
             <div className="flex -space-x-2">
-              {isRh ? (
-                <OwnerInitial letter="R" color="#E15B3F" />
+              {isRh || isGerente || isCollaborator ? (
+                <OwnerInitial letter={(profile?.full_name || 'P').slice(0, 1).toUpperCase()} color="#E15B3F" />
               ) : (
                 <>
                   <OwnerInitial letter="M" color="#E15B3F" />
@@ -209,11 +246,11 @@ export function AdminShell() {
           >
             <Menu size={24} />
           </button>
-          <Link to={isRh ? '/admin/rh' : '/admin'} aria-label="Panela Velha" className="pv-brand-plate min-w-0 max-w-[9.5rem] shrink overflow-hidden rounded-xl px-2 py-1 sm:max-w-[14rem] lg:hidden">
+          <Link to={home} aria-label="Panela Velha" className="pv-brand-plate min-w-0 max-w-[9.5rem] shrink overflow-hidden rounded-xl px-2 py-1 sm:max-w-[14rem] lg:hidden">
             <BrandMark layout="horizontal" compact />
           </Link>
           <div className="ml-auto">
-            <StaffNotifications />
+            {isAdmin || isRh ? <StaffNotifications /> : null}
           </div>
         </div>
         {candidatosError ? (
@@ -225,7 +262,7 @@ export function AdminShell() {
           <Outlet />
         </div>
       </div>
-      <QuickNav pathname={pathname} isRh={isRh} hidden={menuOpen} onMore={() => setMenuOpen(true)} />
+      <QuickNav pathname={pathname} isRh={isRh} isGerente={isGerente} isCollaborator={isCollaborator} hidden={menuOpen} onMore={() => setMenuOpen(true)} />
     </div>
   )
 }
@@ -233,15 +270,26 @@ export function AdminShell() {
 function QuickNav({
   pathname,
   isRh,
+  isGerente,
+  isCollaborator,
   hidden,
   onMore,
 }: {
   pathname: string
   isRh: boolean
+  isGerente: boolean
+  isCollaborator: boolean
   hidden?: boolean
   onMore: () => void
 }) {
-  const items = isRh
+  const items = isCollaborator
+    ? [{ to: '/admin/eu', label: 'Eu', icon: UserCog, end: true }]
+    : isGerente
+      ? [
+          { to: '/admin/minha-unidade', label: 'Casa', icon: Store },
+          { to: '/admin/manutencoes', label: 'Manutenção', icon: Wrench },
+        ]
+    : isRh
     ? [
         { to: '/admin/rh', label: 'Início', icon: LayoutDashboard },
         { to: '/admin/candidatos', label: 'Candidatos', icon: KanbanSquare },

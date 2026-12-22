@@ -11,6 +11,7 @@ import {
 } from 'react'
 import type { CandidateInterview, CandidateStatus, Candidato, Unit, Vaga } from '@/types'
 import { useAuth } from '@/contexts/AuthContext'
+import { houseSessionToken } from '@/lib/houseAccess'
 import type { AppStore } from '@/lib/data'
 import {
   candidatoIdentity,
@@ -168,7 +169,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [sharedReady, setSharedReady] = useState(false)
   const [vagasError, setVagasError] = useState('')
   const [candidatosError, setCandidatosError] = useState('')
-  const { isAdmin, isRh } = useAuth()
+  const { isAdmin, isRh, isGerente, isCollaborator } = useAuth()
   const [interviews, setInterviews] = useState<Record<string, CandidateInterview>>({})
   const [interviewsError, setInterviewsError] = useState('')
   const [interviewsReady, setInterviewsReady] = useState(false)
@@ -184,6 +185,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const pullShared = useCallback(async () => {
     if (document.hidden || pullingShared.current || Date.now() - lastPull.current < 30_000) return
+    if (isGerente || isCollaborator || Boolean(houseSessionToken())) {
+      setSharedReady(true)
+      return
+    }
     pullingShared.current = true
     lastPull.current = Date.now()
     const seenVagas = vagaWrite.current
@@ -209,7 +214,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       pullingShared.current = false
       setSharedReady(true)
     }
-  }, [])
+  }, [isGerente, isCollaborator])
 
   useEffect(() => {
     const timer = window.setTimeout(pullShared, 0)
