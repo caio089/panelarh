@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'panela-casa-shell-v2'
+const SHELL_CACHE = 'panela-casa-shell-v3'
 const SHELL_FILES = [
   '/index.html',
   '/manifest.webmanifest',

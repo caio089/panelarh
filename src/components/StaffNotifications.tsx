@@ -3,8 +3,8 @@ import { Bell, BellOff, Check, Settings2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
 import { useData } from '@/contexts/DataContext'
-import { listCandidatos } from '@/lib/candidatosDb'
 import { loadPeopleOpsOverview } from '@/lib/peopleOpsDb'
+import { staffSessionToken } from '@/lib/staffApi'
 import { loadAdminOverview } from '@/lib/adminOverviewDb'
 import { todayInFortaleza, shiftIsoDate } from '@/features/dirceu/day'
 import { loadMonthlyRhReport } from '@/lib/monthlyRhReport'
@@ -81,18 +81,20 @@ export function StaffNotifications() {
     let busy = false
     async function refresh() {
       if (busy) return
+      if (!staffSessionToken()) return
       busy = true
       try {
         const today = todayInFortaleza()
-        const [candidates, people, admin, monthly, timeOff, schedules, reports] = await Promise.all([
-          listCandidatos(),
+        const uuidUnit = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+        const [people, admin, monthly, timeOff, schedules, reports] = await Promise.all([
           isRh ? loadPeopleOpsOverview() : Promise.resolve(null),
           isAdmin ? loadAdminOverview(shiftIsoDate(today, -29), today) : Promise.resolve(null),
           loadMonthlyRhReport(today.slice(0, 7)).catch(() => null),
           isRh ? listTimeOff().catch(() => null) : Promise.resolve(null),
           Promise.all(store.units.map((unit) => loadUnitSchedules(unit.id, getWeekStart(new Date(`${today}T12:00:00`))).catch(() => []))),
-          isRh ? Promise.all(store.units.map((unit) => listTimeReports(unit.id).catch(() => []))) : Promise.resolve(null),
+          isRh ? Promise.all(store.units.filter((unit) => uuidUnit.test(unit.id)).map((unit) => listTimeReports(unit.id).catch(() => []))) : Promise.resolve(null),
         ])
+        const candidates = store.candidatos
         if (!active) return
         const counts: Partial<Record<Category, number>> = {
           candidaturas: candidates.filter((candidate) => candidate.status === 'pendente').length,
@@ -133,7 +135,7 @@ export function StaffNotifications() {
     const onFocus = () => { void refresh() }
     window.addEventListener('focus', onFocus)
     return () => { active = false; window.clearInterval(timer); window.removeEventListener('focus', onFocus) }
-  }, [isAdmin, isRh, store.vagas])
+  }, [isAdmin, isRh, store.vagas, store.candidatos, store.units])
 
   const visible = useMemo(() => signals.filter((signal) => preferences[signal.category]), [signals, preferences])
 

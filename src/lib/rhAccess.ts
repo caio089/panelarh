@@ -15,16 +15,17 @@ function readable(error: { message?: string } | null, fallback: string) {
   return fallback
 }
 
-/** true = senha certa, false = senha errada, null = banco indisponível. */
-export async function startRhSession(email: string, password: string): Promise<string | null> {
+export async function startRhSession(email: string, password: string): Promise<string> {
   const supabase = client()
-  if (!supabase) return null
+  if (!supabase) throw new Error('O banco de acesso não está configurado neste ambiente.')
   const { data, error } = await supabase.rpc('rh_start_session', {
     p_email: email.trim(),
     p_password: password,
   })
-  if (error) return null
-  if (typeof data !== 'string' || data.length !== 64) return null
+  if (error) throw new Error(readable(error, 'E-mail ou senha inválidos.'))
+  if (typeof data !== 'string' || data.length !== 64) {
+    throw new Error('Não foi possível iniciar a sessão do RH.')
+  }
   window.localStorage.setItem(RH_SESSION_KEY, data)
   return data
 }

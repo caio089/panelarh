@@ -12,7 +12,6 @@ import {
   currentDemoSessionId,
   demoAccountById,
   endDemoSession,
-  findDemoAccount,
   rememberRhEmail,
   rememberedRhEmail,
   startDemoSession,
@@ -22,6 +21,7 @@ import {
 import { clearRhSession, startRhSession } from '@/lib/rhAccess'
 import { clearAdminSession, startAdminSession } from '@/lib/adminOverviewDb'
 import { DEMO_ADMIN_EMAIL } from '@/lib/demo/auth'
+import { staffSessionIsLive } from '@/lib/staffApi'
 import {
   clearHouseSession,
   houseSessionToken,
@@ -81,12 +81,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const account = demoAccountById(sessionId)
   const [rhEmail, setRhEmail] = useState(rememberedRhEmail)
   const [house, setHouse] = useState<HouseProfile | null>(null)
-  const [loading, setLoading] = useState(() => Boolean(houseSessionToken()) && !account)
+  const [loading, setLoading] = useState(() => Boolean(houseSessionToken()) || Boolean(sessionId))
 
   useEffect(() => {
     if (account) {
-      setLoading(false)
-      return
+      let live = true
+      void staffSessionIsLive().then((ok) => {
+        if (!live) return
+        if (!ok) {
+          clearRhSession()
+          clearAdminSession()
+          endDemoSession()
+          setSessionId(null)
+        }
+        setLoading(false)
+      }).catch(() => {
+        if (live) setLoading(false)
+      })
+      return () => {
+        live = false
+      }
     }
     const token = houseSessionToken()
     if (!token) {
@@ -127,8 +141,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     }
 
-    const remoteSession = await startRhSession(email, password)
-    if (remoteSession) {
+    try {
+      await startRhSession(email, password)
       rememberRhEmail(email)
       setRhEmail(email.trim().toLowerCase())
       clearHouseSession()
@@ -136,6 +150,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       startDemoSession('demo-rh')
       setSessionId('demo-rh')
       return {}
+    } catch {
+      // Não é a conta do RH: tenta o login da casa.
     }
 
     try {
@@ -147,15 +163,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       syncStaffCookie(profile.collaborator_id)
       return {}
     } catch (reason) {
-      const fallback = findDemoAccount(email, password)
-      if (fallback?.profile.role !== 'rh') {
-        return { error: reason instanceof Error ? reason.message : 'E-mail ou senha inválidos.' }
-      }
-      rememberRhEmail(fallback.user.email)
-      setRhEmail(fallback.user.email)
-      startDemoSession(fallback.user.id)
-      setSessionId(fallback.user.id)
-      return {}
+      return { error: reason instanceof Error ? reason.message : 'E-mail ou senha inválidos.' }
     }
   }, [])
 

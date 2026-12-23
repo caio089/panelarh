@@ -9,13 +9,12 @@ import { PageHeader, StatusPill } from '@/components/ui'
 import { CandidateDetailModal, type CandidateDetailData } from '@/components/CandidateDetailModal'
 
 export function AdminDashboardPage() {
-  const { store } = useData()
+  const { store, candidatosError, vagasError } = useData()
   const [detail, setDetail] = useState<CandidateDetailData | null>(null)
 
   const vagas = store.vagas
   const vagasAtivas = vagas.filter((vaga) => vaga.ativa)
-  const vagaIds = new Set(vagas.map((vaga) => vaga.id))
-  const candidaturas = store.candidatos.filter((candidato) => vagaIds.has(candidato.vaga_id))
+  const candidaturas = store.candidatos
   const counts = countByStatus(candidaturas)
   const recentes = [...candidaturas]
     .sort((a, b) => +new Date(b.criado_em) - +new Date(a.criado_em))
@@ -74,6 +73,12 @@ export function AdminDashboardPage() {
         title="O que você precisa fazer?"
         description="Comece pela próxima ação. As outras funções ficam no menu."
       />
+
+      {candidatosError || vagasError ? (
+        <p role="alert" className="mt-4 rounded-xl border border-[#F5B49D] bg-[#5A2A29] px-4 py-3 text-sm text-white">
+          {candidatosError || vagasError} Entre novamente se a sessão tiver expirado.
+        </p>
+      ) : null}
 
       <section className="mt-6 border-l-4 border-[var(--pv-terracotta)] bg-[#FBF9F3] px-5 py-5 shadow-lg sm:flex sm:items-center sm:justify-between sm:gap-6">
         <div className="flex min-w-0 gap-3">

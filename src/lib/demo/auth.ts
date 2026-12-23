@@ -1,5 +1,6 @@
 import type { Profile } from '@/types'
 import { adminSessionToken } from '@/lib/adminOverviewDb'
+import { rhSessionToken } from '@/lib/rhAccess'
 
 /** Credenciais fixas do modo demonstração (sem backend; não usar em produção real). */
 export const DEMO_ADMIN_EMAIL = 'admin@panelavelha.com'
@@ -58,11 +59,6 @@ const ACCOUNTS: DemoAccount[] = [
   },
 ]
 
-export function findDemoAccount(email: string, password: string) {
-  const normalized = email.trim().toLowerCase()
-  return ACCOUNTS.find((account) => account.profile.role === 'rh' && account.user.email === normalized && account.password === password) ?? null
-}
-
 export function demoAccountById(id: string | null) {
   if (!id) return null
   return ACCOUNTS.find((account) => account.user.id === id) ?? null
@@ -70,7 +66,10 @@ export function demoAccountById(id: string | null) {
 
 export function currentDemoSessionId() {
   const id = window.localStorage.getItem(SESSION_KEY)
-  return demoAccountById(id) && (id !== 'demo-admin' || adminSessionToken()) ? id : null
+  if (!demoAccountById(id)) return null
+  if (id === 'demo-admin' && !adminSessionToken()) return null
+  if (id === 'demo-rh' && !rhSessionToken()) return null
+  return id
 }
 
 function writeStaffCookie(userId: string | null) {
