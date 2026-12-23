@@ -1,7 +1,6 @@
 import type { CandidateInterview, CandidateStatus, Candidato } from '@/types'
 import { cpfFromInfo, digitsCpf, isCompleteCpf } from '@/lib/applicationForm'
 import { getSupabase } from '@/lib/supabaseClient'
-import { currentDemoSessionId } from '@/lib/demo/auth'
 import { adminSessionToken } from '@/lib/adminOverviewDb'
 import { rhSessionToken } from '@/lib/rhAccess'
 
@@ -119,7 +118,7 @@ export async function deleteRemoteCandidato(candidatoId: string) {
 }
 
 function recruitmentToken() {
-  const token = currentDemoSessionId() === 'demo-admin' ? adminSessionToken() : rhSessionToken()
+  const token = adminSessionToken() || rhSessionToken()
   if (!token) throw new Error('Sua sessão de recrutamento expirou. Entre novamente.')
   return token
 }

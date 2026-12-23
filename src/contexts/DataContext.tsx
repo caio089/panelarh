@@ -184,7 +184,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
   }, [store])
 
   const pullShared = useCallback(async () => {
-    if (document.hidden || pullingShared.current || Date.now() - lastPull.current < 30_000) return
+    if (document.hidden || pullingShared.current) return
+    const staffDesk = isAdmin || isRh
+    if (!staffDesk && Date.now() - lastPull.current < 30_000) return
     if (isGerente || isCollaborator || Boolean(houseSessionToken())) {
       setSharedReady(true)
       return
@@ -193,7 +195,6 @@ export function DataProvider({ children }: { children: ReactNode }) {
     lastPull.current = Date.now()
     const seenVagas = vagaWrite.current
     const seenCandidatos = candidatoWrite.current
-    const staffDesk = isAdmin || isRh
     try {
       const [vagas, listed, units] = await Promise.all([
         staffDesk ? listStaffVagas() : listVagas(),

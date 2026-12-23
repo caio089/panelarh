@@ -1,6 +1,5 @@
 import type { Vaga } from '@/types'
 import { adminSessionToken } from '@/lib/adminOverviewDb'
-import { currentDemoSessionId } from '@/lib/demo/auth'
 import { rhSessionToken } from '@/lib/rhAccess'
 import { getSupabase } from '@/lib/supabaseClient'
 
@@ -69,7 +68,7 @@ function requireDatabase() {
 }
 
 function recruitmentToken() {
-  const token = currentDemoSessionId() === 'demo-admin' ? adminSessionToken() : rhSessionToken()
+  const token = adminSessionToken() || rhSessionToken()
   if (!token) throw new Error('Sua sessão de recrutamento expirou. Entre novamente.')
   return token
 }
