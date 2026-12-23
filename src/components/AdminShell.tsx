@@ -123,7 +123,7 @@ const COLABORADOR_GROUPS: NavGroup[] = [
 
 export function AdminShell() {
   const { loading, isStaff, isAdmin, isRh, isGerente, isCollaborator, profile, signOut } = useAuth()
-  const { store, candidatosError } = useData()
+  const { store, candidatosError, vagasError } = useData()
   const { pathname } = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
   const menuButton = useRef<HTMLButtonElement>(null)
@@ -253,9 +253,9 @@ export function AdminShell() {
             {isAdmin || isRh ? <StaffNotifications /> : null}
           </div>
         </div>
-        {candidatosError ? (
+        {candidatosError || vagasError ? (
           <p className="border-b border-[#E15B3F]/40 bg-[#3A1420] px-5 py-3 text-sm text-[#F7F4EC]">
-            {candidatosError}
+            {candidatosError || vagasError}
           </p>
         ) : null}
         <div key={pathname} className="pv-page-in">

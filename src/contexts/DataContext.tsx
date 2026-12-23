@@ -134,6 +134,10 @@ function oneLine(value: string) {
   return value.replace(/\s+/g, ' ').trim()
 }
 
+function messageOf(reason: unknown, fallback: string) {
+  return reason instanceof Error && reason.message.trim() ? reason.message : fallback
+}
+
 function optionalLine(label: string, value: string) {
   const text = oneLine(value)
   return text ? `${label}: ${text}` : ''
@@ -196,31 +200,29 @@ export function DataProvider({ children }: { children: ReactNode }) {
     const seenVagas = vagaWrite.current
     const seenCandidatos = candidatoWrite.current
     try {
-      const [vagas, listed, units] = await Promise.all([
+      const [vagasResult, listedResult, unitsResult] = await Promise.allSettled([
         staffDesk ? listStaffVagas() : listVagas(),
-        staffDesk ? listCandidatos() : Promise.resolve([]),
+        staffDesk ? listCandidatos() : Promise.resolve([] as Candidato[]),
         listSharedUnits(),
       ])
       if (seenVagas !== vagaWrite.current || seenCandidatos !== candidatoWrite.current) return
+
+      const vagas = vagasResult.status === 'fulfilled' ? vagasResult.value : null
+      const listed = listedResult.status === 'fulfilled' ? listedResult.value : []
+      const units = unitsResult.status === 'fulfilled' ? unitsResult.value : null
+      setVagasError(vagasResult.status === 'rejected' ? messageOf(vagasResult.reason, 'Não foi possível carregar as vagas.') : '')
+      setCandidatosError(listedResult.status === 'rejected' ? messageOf(listedResult.reason, 'Não foi possível carregar as candidaturas.') : '')
 
       const candidatos = listed
         .filter((candidato, index, all) => all.findIndex((item) => candidatoIdentity(item) === candidatoIdentity(candidato)) === index)
         .sort((a, b) => +new Date(b.criado_em) - +new Date(a.criado_em))
 
-      setVagasError('')
-      setCandidatosError('')
-      // Só lê o banco. Nunca regrava a lista do navegador em candidatos/vagas.
       setStore((prev) => ({
         ...prev,
-        units: sortUnits(units),
-        vagas,
+        units: units ? sortUnits(units) : prev.units,
+        vagas: vagas ?? prev.vagas,
         candidatos: staffDesk ? candidatos : [],
       }))
-    } catch (err) {
-      if (seenVagas !== vagaWrite.current || seenCandidatos !== candidatoWrite.current) return
-      const message = err instanceof Error ? err.message : 'Não foi possível carregar o painel.'
-      if (message.includes('candidat') || message.includes('recrutamento')) setCandidatosError(message)
-      else setVagasError(message)
     } finally {
       pullingShared.current = false
       setSharedReady(true)

@@ -521,7 +521,7 @@ function statusFromQuery(value: string | null): 'all' | CandidateStatus {
 
 export function AdminCandidatesPage() {
   const { isAdmin, isRh, profile } = useAuth()
-  const { store, deleteCandidato, interviews, interviewsReady, interviewsError } = useData()
+  const { store, deleteCandidato, interviews, interviewsReady, interviewsError, candidatosError, vagasError } = useData()
   const canManageInterviews = isAdmin || isRh
   const [addingInterview, setAddingInterview] = useState(false)
   const [interviewFilter, setInterviewFilter] = useState('all')
@@ -564,7 +564,10 @@ export function AdminCandidatesPage() {
 
   const candidatos = useMemo(() => {
     return store.candidatos
-      .filter((c) => vagaIds.has(c.vaga_id))
+      .filter((c) => {
+        if (canManageInterviews) return true
+        return vagaIds.has(c.vaga_id)
+      })
       .filter((c) => {
         const vaga = store.vagas.find((v) => v.id === c.vaga_id)
         if (unitFilter !== 'all' && vaga?.unit_id !== unitFilter) return false
@@ -624,6 +627,18 @@ export function AdminCandidatesPage() {
 
       {canManageInterviews && interviewsError ? (
         <div className="mt-4"><Alert tone="error">{interviewsError}</Alert></div>
+      ) : null}
+
+      {candidatosError ? (
+        <div className="mt-4">
+          <Alert tone="error">{candidatosError}</Alert>
+        </div>
+      ) : null}
+
+      {vagasError ? (
+        <div className="mt-4">
+          <Alert tone="error">{vagasError}</Alert>
+        </div>
       ) : null}
 
       {listError ? (

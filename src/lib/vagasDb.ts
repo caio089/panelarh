@@ -82,7 +82,7 @@ async function recruitmentRpc(name: string, args: Record<string, unknown>) {
 function toStaffVaga(row: StaffVagaRow): Vaga {
   return toVaga({
     ...row,
-    units: { legacy_key: row.unit_legacy_key ?? unitAliasOf(row.units) },
+    units: { legacy_key: row.unit_legacy_key || unitAliasOf(row.units) },
   })
 }
 
