@@ -9,9 +9,6 @@ import { loadAdminOverview } from '@/lib/adminOverviewDb'
 import { todayInFortaleza, shiftIsoDate } from '@/features/dirceu/day'
 import { loadMonthlyRhReport } from '@/lib/monthlyRhReport'
 import { listTimeOff } from '@/lib/timeOffDb'
-import { listTimeReports } from '@/lib/timeReportsDb'
-import { loadUnitSchedules } from '@/lib/unitSchedulesDb'
-import { getWeekStart } from '@/features/gestao/escala/week'
 
 type Category = 'candidaturas' | 'entrevistas' | 'vagas' | 'documentos' | 'atestados' | 'faltas' | 'folgas' | 'ponto' | 'escala' | 'treinamentos'
 type Signal = { category: Category; count: number; label: string; to: string }
@@ -51,8 +48,11 @@ export function StaffNotifications() {
   const [message, setMessage] = useState('')
   const previous = useRef<Record<string, number> | null>(null)
   const currentPreferences = useRef(preferences)
+  const storeRef = useRef(store)
+  const remoteCounts = useRef<Partial<Record<Category, number>>>({})
   const panel = useRef<HTMLDivElement>(null)
   currentPreferences.current = preferences
+  storeRef.current = store
 
   useEffect(() => {
     if (!open) return
@@ -76,66 +76,89 @@ export function StaffNotifications() {
     setUnread(false)
   }, [accountKey])
 
+  function publish(counts: Partial<Record<Category, number>>, notify: boolean) {
+    const next = Object.fromEntries(Object.entries(counts).filter(([, count]) => count !== undefined)) as Record<string, number>
+    const changed = notify && previous.current
+      ? CATEGORIES.filter(({ id }) => currentPreferences.current[id] && next[id] > (previous.current?.[id] ?? next[id]))
+      : []
+    if (changed.length) {
+      setUnread(true)
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        void navigator.serviceWorker?.getRegistration().then((registration) => {
+          if (!registration) return
+          for (const { id, label, to } of changed) {
+            void registration.showNotification(`Panela Velha · ${label}`, {
+              body: 'Há novos registros para acompanhar no painel.', tag: `panela-${id}`,
+              icon: '/logo-panela-velha.png', data: { url: to },
+            }).catch(() => { /* O aviso no painel permanece disponível. */ })
+          }
+        })
+      }
+    }
+    previous.current = next
+    setSignals(CATEGORIES.filter(({ id }) => (counts[id] ?? 0) > 0).map(({ id, label, to }) => ({ category: id, label, to, count: counts[id]! })))
+  }
+
+  function countsFromStore() {
+    const current = storeRef.current
+    return {
+      candidaturas: current.candidatos.filter((candidate) => candidate.status === 'pendente').length,
+      entrevistas: current.candidatos.filter((candidate) => candidate.status === 'entrevista').length,
+      vagas: current.vagas.filter((vaga) => vaga.ativa).length,
+      ...remoteCounts.current,
+    }
+  }
+
   useEffect(() => {
+    publish(countsFromStore(), false)
+  }, [store.candidatos, store.vagas])
+
+  useEffect(() => {
+    if (!isAdmin && !isRh) return
     let active = true
-    let busy = false
-    async function refresh() {
-      if (busy) return
-      if (!staffSessionToken()) return
-      busy = true
+    let inFlight = false
+    let lastAt = 0
+    const gapMs = 120_000
+
+    async function refresh(force = false) {
+      if (!active || inFlight || document.hidden || !staffSessionToken()) return
+      if (!force && Date.now() - lastAt < gapMs) return
+      inFlight = true
+      lastAt = Date.now()
       try {
         const today = todayInFortaleza()
-        const uuidUnit = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
-        const [people, admin, monthly, timeOff, schedules, reports] = await Promise.all([
+        const [people, admin, monthly, timeOff] = await Promise.all([
           isRh ? loadPeopleOpsOverview() : Promise.resolve(null),
           isAdmin ? loadAdminOverview(shiftIsoDate(today, -29), today) : Promise.resolve(null),
           loadMonthlyRhReport(today.slice(0, 7)).catch(() => null),
           isRh ? listTimeOff().catch(() => null) : Promise.resolve(null),
-          Promise.all(store.units.map((unit) => loadUnitSchedules(unit.id, getWeekStart(new Date(`${today}T12:00:00`))).catch(() => []))),
-          isRh ? Promise.all(store.units.filter((unit) => uuidUnit.test(unit.id)).map((unit) => listTimeReports(unit.id).catch(() => []))) : Promise.resolve(null),
         ])
-        const candidates = store.candidatos
         if (!active) return
-        const counts: Partial<Record<Category, number>> = {
-          candidaturas: candidates.filter((candidate) => candidate.status === 'pendente').length,
-          entrevistas: candidates.filter((candidate) => candidate.status === 'entrevista').length,
-          vagas: store.vagas.filter((vaga) => vaga.ativa).length,
+        remoteCounts.current = {
           ...(people ? { documentos: people.documentos_pendentes, atestados: people.atestados_abertos, treinamentos: people.treinamentos_pendentes } : {}),
           ...(admin ? { faltas: admin.occurrences.absences, atestados: admin.occurrences.medical_notes, ponto: admin.activity.time_reports_imported } : {}),
           ...(monthly ? { faltas: monthly.totals.absences, ...(!people && !admin ? { atestados: monthly.totals.medicalNotes } : {}) } : {}),
           ...(timeOff ? { folgas: timeOff.filter((entry) => entry.off_date >= today && entry.off_date <= shiftIsoDate(today, 14)).length } : {}),
-          escala: schedules.flat().filter((schedule) => schedule.weekStart === getWeekStart(new Date(`${today}T12:00:00`))).length,
-          ...(reports ? { ponto: reports.flat().filter((report) => report.imported_at.slice(0, 10) >= shiftIsoDate(today, -29)).length } : {}),
         }
-        const next = Object.fromEntries(Object.entries(counts).filter(([, count]) => count !== undefined)) as Record<string, number>
-        const changed = previous.current && CATEGORIES.filter(({ id }) => currentPreferences.current[id] && next[id] > (previous.current?.[id] ?? next[id]))
-        if (changed?.length) {
-          setUnread(true)
-          if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-            const registration = await navigator.serviceWorker?.getRegistration()
-            if (registration && active) for (const { id, label, to } of changed) {
-              void registration.showNotification(`Panela Velha · ${label}`, {
-                body: 'Há novos registros para acompanhar no painel.', tag: `panela-${id}`,
-                icon: '/logo-panela-velha.png', data: { url: to },
-              }).catch(() => { /* O aviso no painel permanece disponível. */ })
-            }
-          }
-        }
-        previous.current = next
-        setSignals(CATEGORIES.filter(({ id }) => counts[id] !== undefined && (counts[id] ?? 0) > 0).map(({ id, label, to }) => ({ category: id, label, to, count: counts[id]! })))
+        publish(countsFromStore(), true)
         setMessage('')
       } catch {
         if (active) setMessage('Não foi possível atualizar os avisos agora. O painel continua disponível.')
       } finally {
-        busy = false
+        inFlight = false
       }
     }
-    void refresh()
-    const timer = window.setInterval(() => { void refresh() }, 120_000)
-    const onFocus = () => { void refresh() }
-    window.addEventListener('focus', onFocus)
-    return () => { active = false; window.clearInterval(timer); window.removeEventListener('focus', onFocus) }
-  }, [isAdmin, isRh, store.vagas, store.candidatos, store.units])
+
+    void refresh(true)
+    const timer = window.setInterval(() => { void refresh() }, gapMs)
+    const onVisible = () => { if (!document.hidden) void refresh() }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      active = false
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [isAdmin, isRh])
 
   const visible = useMemo(() => signals.filter((signal) => preferences[signal.category]), [signals, preferences])
 

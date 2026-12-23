@@ -182,6 +182,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const candidatoWrite = useRef(0)
   const pullingShared = useRef(false)
   const lastPull = useRef(-Infinity)
+  const lastInterviewPull = useRef(-Infinity)
 
   useEffect(() => {
     saveDemoStore(store)
@@ -190,7 +191,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const pullShared = useCallback(async () => {
     if (document.hidden || pullingShared.current) return
     const staffDesk = isAdmin || isRh
-    if (!staffDesk && Date.now() - lastPull.current < 30_000) return
+    if (Date.now() - lastPull.current < 30_000) return
     // Casa não lista candidaturas. Sessão de casa residual não pode bloquear o RH.
     if (!staffDesk && (isGerente || isCollaborator || Boolean(houseSessionToken()))) {
       setSharedReady(true)
@@ -232,13 +233,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const timer = window.setTimeout(pullShared, 0)
-    const onFocus = () => { void pullShared() }
-    window.addEventListener('focus', onFocus)
-    document.addEventListener('visibilitychange', onFocus)
+    const onVisible = () => { if (!document.hidden) void pullShared() }
+    document.addEventListener('visibilitychange', onVisible)
     return () => {
       window.clearTimeout(timer)
-      window.removeEventListener('focus', onFocus)
-      document.removeEventListener('visibilitychange', onFocus)
+      document.removeEventListener('visibilitychange', onVisible)
     }
   }, [pullShared])
 
@@ -252,9 +251,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
     let mounted = true
     let request = 0
-    async function refreshInterviews() {
+    async function refreshInterviews(force = false) {
+      if (document.hidden) return
+      if (!force && Date.now() - lastInterviewPull.current < 30_000) return
       const current = ++request
       const seenWrites = interviewWrite.current
+      lastInterviewPull.current = Date.now()
       try {
         const result = await listCandidateInterviews()
         if (!mounted || current !== request) return
@@ -267,11 +269,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
       }
     }
 
-    void refreshInterviews()
-    window.addEventListener('focus', refreshInterviews)
+    void refreshInterviews(true)
+    const onVisible = () => { if (!document.hidden) void refreshInterviews() }
+    document.addEventListener('visibilitychange', onVisible)
     return () => {
       mounted = false
-      window.removeEventListener('focus', refreshInterviews)
+      document.removeEventListener('visibilitychange', onVisible)
     }
   }, [isAdmin, isRh])
 
