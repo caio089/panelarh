@@ -191,7 +191,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
     if (document.hidden || pullingShared.current) return
     const staffDesk = isAdmin || isRh
     if (!staffDesk && Date.now() - lastPull.current < 30_000) return
-    if (isGerente || isCollaborator || Boolean(houseSessionToken())) {
+    // Casa não lista candidaturas. Sessão de casa residual não pode bloquear o RH.
+    if (!staffDesk && (isGerente || isCollaborator || Boolean(houseSessionToken()))) {
       setSharedReady(true)
       return
     }

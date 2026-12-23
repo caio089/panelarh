@@ -21,9 +21,6 @@ type CandidatoRow = {
   criado_em: string
 }
 
-const COLUMNS =
-  'id, vaga_id, nome, cpf, info_complementar, experiencia, referencia, status, data_inicio_treinamento, curriculo_url, curriculo_nome, criado_em'
-
 function requireDatabase() {
   const supabase = getSupabase()
   if (!supabase) throw new Error('Banco de candidatos não configurado neste ambiente.')
