@@ -1,5 +1,7 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Vaga } from '@/types'
+import { adminSessionToken } from '@/lib/adminOverviewDb'
+import { currentDemoSessionId } from '@/lib/demo/auth'
+import { rhSessionToken } from '@/lib/rhAccess'
 import { getSupabase } from '@/lib/supabaseClient'
 
 type VagaRow = {
@@ -58,12 +60,7 @@ function blank(value: string | null | undefined) {
   return trimmed ? trimmed : null
 }
 
-async function unitUuid(supabase: SupabaseClient, unitId: string) {
-  if (!unitId.startsWith('unit-')) return unitId
-  const { data, error } = await supabase.from('units').select('id').eq('legacy_key', unitId).maybeSingle()
-  if (error || !data?.id) throw new Error('Unidade não encontrada no banco.')
-  return data.id as string
-}
+type StaffVagaRow = VagaRow & { unit_legacy_key?: string | null }
 
 function requireDatabase() {
   const supabase = getDatabase()
@@ -71,44 +68,67 @@ function requireDatabase() {
   return supabase
 }
 
-/** Lista usada pelo site público e pelo painel. É a mesma tabela. */
+function recruitmentToken() {
+  const token = currentDemoSessionId() === 'demo-admin' ? adminSessionToken() : rhSessionToken()
+  if (!token) throw new Error('Sua sessão de recrutamento expirou. Entre novamente.')
+  return token
+}
+
+async function recruitmentRpc(name: string, args: Record<string, unknown>) {
+  const { data, error } = await requireDatabase().rpc(name, { p_token: recruitmentToken(), ...args })
+  if (error) throw new Error(error.message || 'Não foi possível concluir a operação de vagas.')
+  return data
+}
+
+function toStaffVaga(row: StaffVagaRow): Vaga {
+  return toVaga({
+    ...row,
+    units: { legacy_key: row.unit_legacy_key ?? unitAliasOf(row.units) },
+  })
+}
+
+/** Lista pública: só vagas abertas. */
 export async function listVagas(): Promise<Vaga[]> {
   const supabase = requireDatabase()
-  const { data, error } = await supabase.from('vagas').select(VAGA_COLUMNS).order('criada_em', { ascending: false })
+  const { data, error } = await supabase
+    .from('vagas')
+    .select(VAGA_COLUMNS)
+    .eq('ativa', true)
+    .order('criada_em', { ascending: false })
   if (error) throw new Error('Não foi possível carregar as vagas.')
   return ((data ?? []) as VagaRow[]).map(toVaga)
 }
 
+/** Lista do painel: inclui vagas encerradas. */
+export async function listStaffVagas(): Promise<Vaga[]> {
+  const rows = (await recruitmentRpc('recruitment_list_vagas', {})) as StaffVagaRow[] | StaffVagaRow | null
+  return (Array.isArray(rows) ? rows : rows ? [rows] : []).map(toStaffVaga)
+}
+
 export async function insertVaga(vaga: Omit<Vaga, 'id' | 'criada_em'>): Promise<Vaga> {
-  const supabase = requireDatabase()
-  const unitId = await unitUuid(supabase, vaga.unit_id)
-  const { data, error } = await supabase
-    .from('vagas')
-    .insert({
-      unit_id: unitId,
-      titulo: vaga.titulo.trim(),
-      descricao: blank(vaga.descricao),
-      localidade: blank(vaga.localidade),
-      tipo: blank(vaga.tipo) ?? 'Presencial',
-      ativa: vaga.ativa !== false,
-      salario: blank(vaga.salario),
-      horario: blank(vaga.horario),
-      regime: blank(vaga.regime) ?? 'CLT',
-      responsabilidades: blank(vaga.responsabilidades),
-      requisitos: blank(vaga.requisitos),
-      diferenciais: blank(vaga.diferenciais),
-      beneficios: blank(vaga.beneficios),
-    })
-    .select(VAGA_COLUMNS)
-    .single()
-  if (error || !data) throw new Error('Não foi possível publicar a vaga.')
-  return toVaga(data as VagaRow)
+  const row = (await recruitmentRpc('recruitment_insert_vaga', {
+    p_unit_id: vaga.unit_id,
+    p_titulo: vaga.titulo.trim(),
+    p_descricao: blank(vaga.descricao),
+    p_localidade: blank(vaga.localidade),
+    p_tipo: blank(vaga.tipo) ?? 'Presencial',
+    p_ativa: vaga.ativa !== false,
+    p_salario: blank(vaga.salario),
+    p_horario: blank(vaga.horario),
+    p_regime: blank(vaga.regime) ?? 'CLT',
+    p_responsabilidades: blank(vaga.responsabilidades),
+    p_requisitos: blank(vaga.requisitos),
+    p_diferenciais: blank(vaga.diferenciais),
+    p_beneficios: blank(vaga.beneficios),
+  })) as StaffVagaRow[] | StaffVagaRow | null
+  const created = Array.isArray(row) ? row[0] : row
+  if (!created) throw new Error('Não foi possível publicar a vaga.')
+  return toStaffVaga(created)
 }
 
 export async function updateRemoteVaga(vagaId: string, patch: Partial<Vaga>) {
-  const supabase = requireDatabase()
   const payload: Record<string, string | boolean | null> = {}
-  if (patch.unit_id) payload.unit_id = await unitUuid(supabase, patch.unit_id)
+  if (patch.unit_id) payload.unit_id = patch.unit_id
   if (patch.titulo !== undefined) payload.titulo = patch.titulo.trim()
   if (patch.descricao !== undefined) payload.descricao = blank(patch.descricao)
   if (patch.localidade !== undefined) payload.localidade = blank(patch.localidade)
@@ -121,12 +141,9 @@ export async function updateRemoteVaga(vagaId: string, patch: Partial<Vaga>) {
   if (patch.requisitos !== undefined) payload.requisitos = blank(patch.requisitos)
   if (patch.diferenciais !== undefined) payload.diferenciais = blank(patch.diferenciais)
   if (patch.beneficios !== undefined) payload.beneficios = blank(patch.beneficios)
-  const { error } = await supabase.from('vagas').update(payload).eq('id', vagaId)
-  if (error) throw new Error('Não foi possível atualizar a vaga.')
+  await recruitmentRpc('recruitment_update_vaga', { p_vaga_id: vagaId, p_patch: payload })
 }
 
 export async function deleteRemoteVaga(vagaId: string) {
-  const supabase = requireDatabase()
-  const { error } = await supabase.from('vagas').delete().eq('id', vagaId)
-  if (error) throw new Error('Não foi possível excluir a vaga.')
+  await recruitmentRpc('recruitment_delete_vaga', { p_vaga_id: vagaId })
 }

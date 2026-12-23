@@ -1,5 +1,6 @@
 import type { Candidato, Vaga } from '@/types'
 import { rowsFromCandidatoInfo } from '@/lib/candidatoInfo'
+import { staffSessionHeaders } from '@/lib/staffApi'
 
 export type GrokRank = {
   id: string
@@ -41,7 +42,7 @@ export async function requestGrokSelection(input: {
   const response = await fetch('/api/selecao', {
     method: 'POST',
     credentials: 'same-origin',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...staffSessionHeaders() },
     body: JSON.stringify({
       count: input.count,
       vaga: {

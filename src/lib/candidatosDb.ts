@@ -61,12 +61,10 @@ export function candidatoIdentity(candidato: Pick<Candidato, 'vaga_id' | 'nome' 
   return `${candidato.vaga_id}|nome:${candidato.nome.trim().toLowerCase()}`
 }
 
-/** Lista compartilhada. Qualquer navegador do painel lê estes registros. */
+/** Lista só para RH/admin. O site público não lê candidaturas. */
 export async function listCandidatos(): Promise<Candidato[]> {
-  const supabase = requireDatabase()
-  const { data, error } = await supabase.from('candidatos').select(COLUMNS).order('criado_em', { ascending: false })
-  if (error) throw new Error('Não foi possível carregar os candidatos.')
-  return ((data ?? []) as CandidatoRow[]).map(toCandidato)
+  const rows = (await recruitmentRpc('recruitment_list_candidatos', {})) as CandidatoRow[] | CandidatoRow | null
+  return (Array.isArray(rows) ? rows : rows ? [rows] : []).map(toCandidato)
 }
 
 export async function insertCandidato(input: {
@@ -80,7 +78,6 @@ export async function insertCandidato(input: {
   curriculoNome?: string | null
   criadoEm?: string
 }): Promise<Candidato> {
-  const supabase = requireDatabase()
   const nome = input.nome.trim()
   const cpf = digitsCpf(input.cpf || cpfFromInfo(input.info) || '')
   if (nome.length < 2) throw new Error('Informe o nome completo.')
@@ -89,27 +86,20 @@ export async function insertCandidato(input: {
     throw new Error('Anexe o currículo para enviar a candidatura.')
   }
 
-  const { data: already } = await supabase.from('candidatos').select('id').eq('cpf', cpf).maybeSingle()
-  if (already) throw new Error('Este CPF já possui uma candidatura. O RH já recebeu seus dados.')
-
-  const { data, error } = await supabase
-    .from('candidatos')
-    .insert({
-      vaga_id: input.vagaId,
-      nome,
-      cpf,
-      experiencia: input.experiencia,
-      info_complementar: input.info,
-      referencia: input.referencia || null,
-      curriculo_url: input.curriculoUrl.trim(),
-      curriculo_nome: input.curriculoNome.trim(),
-      status: 'pendente',
-      criado_em: input.criadoEm,
-    })
-    .select(COLUMNS)
-    .single()
-  if (error?.code === '23505') throw new Error('Este CPF já possui uma candidatura. O RH já recebeu seus dados.')
-  if (error || !data) throw new Error('Não foi possível registrar a candidatura.')
+  const { data, error } = await requireDatabase().rpc('public_apply_candidate', {
+    p_vaga_id: input.vagaId,
+    p_nome: nome,
+    p_cpf: cpf,
+    p_experiencia: input.experiencia,
+    p_info: input.info,
+    p_referencia: input.referencia || null,
+    p_curriculo_url: input.curriculoUrl.trim(),
+    p_curriculo_nome: input.curriculoNome.trim(),
+  })
+  if (error?.code === '23505' || /já possui uma candidatura/i.test(error?.message || '')) {
+    throw new Error('Este CPF já possui uma candidatura. O RH já recebeu seus dados.')
+  }
+  if (error || !data) throw new Error(error?.message || 'Não foi possível registrar a candidatura.')
   return toCandidato(data as CandidatoRow)
 }
 
@@ -117,23 +107,15 @@ export async function updateRemoteCandidato(
   candidatoId: string,
   patch: { status: CandidateStatus; data_inicio_treinamento: string | null },
 ) {
-  const supabase = requireDatabase()
-  const { data, error } = await supabase
-    .from('candidatos')
-    .update({
-      status: patch.status,
-      data_inicio_treinamento: patch.status === 'aprovada' ? patch.data_inicio_treinamento : null,
-    })
-    .eq('id', candidatoId)
-    .select('id, status, data_inicio_treinamento')
-    .single()
-  if (error || !data || data.status !== patch.status) throw new Error('Não foi possível gravar a etapa do candidato. Tente novamente.')
+  await recruitmentRpc('recruitment_update_candidato', {
+    p_candidato_id: candidatoId,
+    p_status: patch.status,
+    p_data_inicio: patch.status === 'aprovada' ? patch.data_inicio_treinamento : null,
+  })
 }
 
 export async function deleteRemoteCandidato(candidatoId: string) {
-  const supabase = requireDatabase()
-  const { data, error } = await supabase.from('candidatos').delete().eq('id', candidatoId).select('id')
-  if (error || !data?.length) throw new Error('Não foi possível excluir o candidato.')
+  await recruitmentRpc('recruitment_delete_candidato', { p_candidato_id: candidatoId })
 }
 
 function recruitmentToken() {

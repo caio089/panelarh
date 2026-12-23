@@ -28,7 +28,7 @@ import {
 import { isCompleteCpf } from '@/lib/applicationForm'
 import { deleteCurriculo, deleteCurriculosDaVaga } from '@/lib/curriculoStorage'
 import { loadDemoStore, newId, resetDemoStore, saveDemoStore } from '@/lib/demo/storage'
-import { deleteRemoteVaga, insertVaga, listVagas, updateRemoteVaga } from '@/lib/vagasDb'
+import { deleteRemoteVaga, insertVaga, listStaffVagas, listVagas, updateRemoteVaga } from '@/lib/vagasDb'
 
 type VagaEditableField =
   | 'titulo'
@@ -193,8 +193,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
     lastPull.current = Date.now()
     const seenVagas = vagaWrite.current
     const seenCandidatos = candidatoWrite.current
+    const staffDesk = isAdmin || isRh
     try {
-      const [vagas, listed, units] = await Promise.all([listVagas(), listCandidatos(), listSharedUnits()])
+      const [vagas, listed, units] = await Promise.all([
+        staffDesk ? listStaffVagas() : listVagas(),
+        staffDesk ? listCandidatos() : Promise.resolve([]),
+        listSharedUnits(),
+      ])
       if (seenVagas !== vagaWrite.current || seenCandidatos !== candidatoWrite.current) return
 
       const candidatos = listed
@@ -204,17 +209,22 @@ export function DataProvider({ children }: { children: ReactNode }) {
       setVagasError('')
       setCandidatosError('')
       // Só lê o banco. Nunca regrava a lista do navegador em candidatos/vagas.
-      setStore((prev) => ({ ...prev, units: sortUnits(units), vagas, candidatos }))
+      setStore((prev) => ({
+        ...prev,
+        units: sortUnits(units),
+        vagas,
+        candidatos: staffDesk ? candidatos : [],
+      }))
     } catch (err) {
       if (seenVagas !== vagaWrite.current || seenCandidatos !== candidatoWrite.current) return
       const message = err instanceof Error ? err.message : 'Não foi possível carregar o painel.'
-      if (message.includes('candidat')) setCandidatosError(message)
+      if (message.includes('candidat') || message.includes('recrutamento')) setCandidatosError(message)
       else setVagasError(message)
     } finally {
       pullingShared.current = false
       setSharedReady(true)
     }
-  }, [isGerente, isCollaborator])
+  }, [isAdmin, isRh, isGerente, isCollaborator])
 
   useEffect(() => {
     const timer = window.setTimeout(pullShared, 0)

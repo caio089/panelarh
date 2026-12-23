@@ -31,7 +31,7 @@ export default async function handler(req, res) {
     res.status(405).json({ error: 'Método não permitido.' })
     return
   }
-  if (!isStaffRequest(req)) {
+  if (!(await isStaffRequest(req))) {
     res.status(401).json({ error: 'Acesso restrito ao RH.' })
     return
   }

@@ -1,24 +1,56 @@
-/** Só a sessão do admin libera a consulta da Saipos. O valor é o id da conta demo. */
-const ADMIN_SESSION_ID = 'demo-admin'
+const SESSION_CACHE_MS = 60_000
+const sessionCache = new Map()
 
-export function staffIdFromCookie(header) {
-  const raw = typeof header === 'string' ? header : ''
-  const match = raw.match(/(?:^|;\s*)panela-staff=([^;]*)/)
-  if (!match) return ''
+const PROJECT_URL = process.env.VITE_SUPABASE_URL
+  || process.env.NEXT_PUBLIC_SUPABASE_URL
+  || 'https://pbyimrsfgnqrdmkojvdr.supabase.co'
+const PUBLISHABLE_KEY = process.env.VITE_SUPABASE_PUBLISHABLE_KEY
+  || process.env.VITE_SUPABASE_ANON_KEY
+  || 'sb_publishable_REfzMIgmsXAP__r6WBIG-A_plxMy41i'
+
+function sessionToken(req) {
+  const header = req?.headers?.['x-panela-session']
+  const raw = Array.isArray(header) ? header[0] : header
+  return typeof raw === 'string' ? raw.trim() : ''
+}
+
+async function rpcOk(fn, token) {
+  const key = `${fn}:${token}`
+  const cached = sessionCache.get(key)
+  if (cached && cached.exp > Date.now()) return cached.ok
+  if (!PUBLISHABLE_KEY || token.length !== 64) {
+    sessionCache.set(key, { ok: false, exp: Date.now() + 5_000 })
+    return false
+  }
   try {
-    return decodeURIComponent(match[1])
+    const response = await fetch(`${PROJECT_URL}/rest/v1/rpc/${fn}`, {
+      method: 'POST',
+      headers: {
+        apikey: PUBLISHABLE_KEY,
+        Authorization: `Bearer ${PUBLISHABLE_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ p_token: token }),
+    })
+    const body = await response.json().catch(() => false)
+    const ok = response.ok && body === true
+    sessionCache.set(key, { ok, exp: Date.now() + SESSION_CACHE_MS })
+    return ok
   } catch {
-    return ''
+    sessionCache.set(key, { ok: false, exp: Date.now() + 5_000 })
+    return false
   }
 }
 
-const STAFF_SESSION_IDS = new Set(['demo-admin', 'demo-rh'])
-
 export function isAdminRequest(req) {
-  return staffIdFromCookie(req?.headers?.cookie) === ADMIN_SESSION_ID
+  const token = sessionToken(req)
+  if (!token) return false
+  return rpcOk('admin_session_ok', token)
 }
 
 /** Admin e RH podem pedir a seleção. A Saipos continua só com o admin. */
 export function isStaffRequest(req) {
-  return STAFF_SESSION_IDS.has(staffIdFromCookie(req?.headers?.cookie))
+  const token = sessionToken(req)
+  if (!token) return false
+  return rpcOk('recruitment_session_ok', token)
 }

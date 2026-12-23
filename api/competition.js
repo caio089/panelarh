@@ -26,7 +26,8 @@ export default async function handler(req, res) {
   const requestedUnit = typeof req.query?.unidade === 'string' ? req.query.unidade.trim().toLowerCase() : ''
   const dailyRanking = req.query?.modo === 'diario'
   const kitchenOnly = req.query?.dados === 'cozinha' && !dailyRanking
-  const fresh = req.query?.atualiza === '1'
+  const askedFresh = req.query?.atualiza === '1'
+  const fresh = askedFresh && process.env.NODE_ENV === 'test'
   const unit = saiposUnit(requestedUnit)
   if (typeof unit?.token !== 'function') return res.status(400).json({ error: 'Informe a unidade.' })
   if (requestedDate && (!isIsoDate(requestedDate) || requestedDate > today)) {
@@ -38,8 +39,8 @@ export default async function handler(req, res) {
   if (requestedPeriod === 'intervalo' && (
     !isIsoDate(requestedStart) || !isIsoDate(requestedEnd) ||
     requestedStart > requestedEnd || requestedEnd > today ||
-    (Date.parse(requestedEnd) - Date.parse(requestedStart)) / 86_400_000 > 365
-  )) return res.status(400).json({ error: 'Informe um intervalo válido de até 366 dias, sem datas futuras.' })
+    (Date.parse(requestedEnd) - Date.parse(requestedStart)) / 86_400_000 > 62
+  )) return res.status(400).json({ error: 'Informe um intervalo válido de até 63 dias, sem datas futuras.' })
 
   const period = dailyRanking ? 'mes' : requestedPeriod
   const date = period === 'mes' ? today : requestedDate || today

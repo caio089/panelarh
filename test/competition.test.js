@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import competition from '../api/competition.js'
 
+process.env.NODE_ENV = 'test'
+
 const contextSymbol = Symbol.for('@vercel/request-context')
 
 function sale(id, type = 1, canceled = 'N') {

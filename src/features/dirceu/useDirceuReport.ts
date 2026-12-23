@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { usePageVisible } from './usePageVisible'
 import { useSearchParams } from 'react-router-dom'
+import { staffSessionHeaders } from '@/lib/staffApi'
 import { isDirceuPeriod, isIsoDate, periodBounds, todayInFortaleza, type DirceuPeriod } from './day'
 import { isDirceuCategory, type DirceuCategory, type DirceuPayload } from './types'
 
@@ -112,6 +113,7 @@ export function useDirceuReport(paramPrefix = '', unit = 'dirceu') {
         const refresh = fresh ? '&atualiza=1' : ''
         const response = await fetch(`/api/saipos?unidade=${unit}&dia=${day}&categoria=${selected}&periodo=${period}${refresh}`, {
           signal: controller.signal,
+          headers: staffSessionHeaders(),
         })
         if (!response.ok || !response.body) {
           const failed = (await response.json().catch(() => ({}))) as { error?: string }
